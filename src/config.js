@@ -13,7 +13,7 @@ export const CONFIG = {
   // care about the real pixel size. Landscape-shaped on purpose.
   width: 1280,
   height: 720,
-  backgroundColor: '#2a1745', // fallback; the sky is drawn by systems/Backdrop.js
+  backgroundColor: '#d98a4a', // fallback; the sky is drawn by systems/Backdrop.js
 
   // --- Physics ---------------------------------------------------------------
   gravity: 1400, // downward pull (px/s^2). Higher = heavier, snappier falls.
@@ -169,15 +169,15 @@ export const CONFIG = {
     tileSize: 64, // one map tile is this wide & tall
   },
 
-  // --- Gems (pickups placed with 'g' in the level map) ----------------------
-  gems: {
-    points: 25, // score per gem
-    respawnMs: 20000, // a collected gem comes back after this long
+  // --- Supply pickups (placed with 'g' in the level map) --------------------
+  pickups: {
+    points: 25, // score per pickup
+    respawnMs: 20000, // a collected pickup comes back after this long
   },
 
   // --- Scoring ---------------------------------------------------------------
   scoring: {
-    pointsPerSecond: 1, // score = seconds * this + kills * killPoints + gem points
+    pointsPerSecond: 1, // score = seconds * this + kills * killPoints + pickup points
     killPoints: 10,
     bestScoreKey: 'muzzdivers.bestScore', // localStorage key
   },

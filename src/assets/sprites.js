@@ -46,13 +46,24 @@ export const PALETTE = {
   j: '#8a80b0', // shell shade
   J: '#6a5a9c', // mottling
   z: '#2a1f45', // shell outline
-  // Alien plant (outline uses the arachnid's x)
-  a: '#3f8f3a', // stalk / leaf
-  A: '#7fd36b', // stalk / leaf highlight
-  r: '#a8324a', // red rim
-  // Slime (matches the level tiles)
-  s: '#a3e635',
-  S: '#4d7c0f',
+  // Sand mound under props (matches the tile crust)
+  s: '#e0b27a',
+  S: '#b98a55',
+  // Dry bush
+  T: '#4a3220', // twig
+  K: '#7d5a38', // twig highlight
+  O: '#b08a4a', // dead leaf
+  // Bones
+  Z: '#e8dcc0', // bone
+  H: '#b9a888', // bone shade
+  D: '#7d6d55', // bone outline
+  Q: '#3e3326', // eye socket
+  // Supply jerrycan
+  M: '#2a1a14', // outline / handle
+  R: '#b8402c', // body
+  r: '#7e2a1c', // shade / embossing
+  P: '#e0705a', // highlight
+  C: '#d8d0c0', // cap
   // Bullet
   b: '#fff3a0',
   B: '#ffb52e',
@@ -589,8 +600,9 @@ export const BUG_WALK = [
   ];
 
 // --- Level decor (PIXEL px per art pixel) ---------------------------------
-// Egg nest sits on each enemy spawn; plants stand on the ground. Both are
-// bottom-anchored with a slime puddle in the last rows.
+// Egg nest sits on each enemy spawn; bushes and the three bone props stand on
+// the ground; PICKUP is the supply jerrycan. Ground props are bottom-anchored
+// with a sand mound in the last rows.
 export const EGG_NEST = [
   '..................................',
   '...............zzzz...............',
@@ -618,41 +630,76 @@ export const EGG_NEST = [
   '.....SSSSSSSSSSSSSSSSSSSSSSSS.....',
 ];
 
-export const PLANT = [
-  '.......xxxxx............',
-  '......xrrrrrxx..........',
-  '.....xrAaAaarrx.........',
-  '....xrArrrrrAarx........',
-  '...xrArxxxxrAarx........',
-  '...xrArx...xrAarx.......',
-  '...xrArx...xrAarx.......',
-  '....xrrxxxx.xrarx.......',
-  '....xrarrrrxxrAax.......',
-  '.....xrrrrrxxrAarxx.....',
-  '......xxxxx.xrAaraaxx...',
-  '............xrAarAAaax..',
-  '............xrAaxaaaaax.',
-  '............xAarxxxaax..',
-  '.......xx..xrAarx..xx...',
-  '.....xxaax.xrAarx.......',
-  '....xaaAAaxrAaax........',
-  '...xaaaaaxxrAarxxx......',
-  '....xaaxx.xrAarxaaxx....',
-  '.....xx..xrAarxaAAaax...',
-  '.........xrAarxxaaaaax..',
-  '........xrAAarx.xxaax...',
-  '........xrAarx....xx....',
-  '......xxxrAarx..........',
-  '....xxaaxAAarx..........',
-  '...xaaAArAaarx..........',
-  '..xaaaaarAaax...........',
-  '...xaaxxrAarx...........',
-  '....xx.xrAaax...........',
-  '.......xrAaarx..........',
-  '.......xrAAarx..........',
-  '........xrAarx..........',
-  '........srAAarsss.......',
-  '......sSSSSSSSSSSSs.....',
+export const BUSH = [
+  '.......K....T.....',
+  '..T....T...T...K..',
+  '...T...T..T...T...',
+  'O...T..K.T...T..O.',
+  '.T...T.TT...K...T.',
+  '..K...TTT..T...T..',
+  '...TT..TT.T..TT...',
+  '.....TT.TTT.T.....',
+  '.......TTT........',
+  '.....sSSSSSSs.....',
+];
+
+export const BONES_SKULL = [
+  'DD..................DD',
+  'ZHD................DHZ',
+  '.ZHD..............DHZ.',
+  '..ZHDDDDZZZZZZDDDDHZ..',
+  '...DDZZZZZZZZZZZZDD...',
+  '....DZQQQZZZZQQQZD....',
+  '....DZQQQZZZZQQQZD....',
+  '.....DZZZZHHZZZZD.....',
+  '......DZZZZZZZZD......',
+  '.......DZZHHZZD.......',
+  '.......DZQZZQZD.......',
+  '........DDZZDD........',
+  '....sSSSSSSSSSSSSs....',
+];
+
+export const BONES_RIBS = [
+  '....DDDDDDDDDDDDDD....',
+  '..DDZZZZZZZZZZZZZZDD..',
+  '.DZHDDZDDZDDZDDZDHZD..',
+  '.DZD.DZD.DZD.DZD.DZD..',
+  'DZD..DZD.DZD.DZD..DZD.',
+  'DZD..DZD.DZD.DZD..DZD.',
+  'DHD..DHD.DHD.DHD..DHD.',
+  'sSSssSSSsSSSsSSSssSSSs',
+  '.SSSSSSSSSSSSSSSSSSSS.',
+];
+
+export const BONES_PILE = [
+  '...DDDDD..............',
+  '..DZZZZZD.............',
+  '.DZZZZZZHD............',
+  '.DZQQZQQHD............',
+  '.DZQQZQQHD.....DD...DD',
+  '..DZZQZZD.....DZZD.DZZ',
+  '..DZHZHZD......DDZDZDD',
+  '...DDDDD.........DZD..',
+  '..DD.......DD...DZDZD.',
+  '.DZZDDDDDDDZZD.DZZDDZZ',
+  '.DZZHHHHHHHZZD..DD..DD',
+  '..DD.......DD.........',
+  'sSSSSSSSSSSSSSSSSSSSSs',
+];
+
+export const PICKUP = [
+  '.MMMMM..MM.',
+  '.M...M.MCCM',
+  'MMMMMMMMMMM',
+  'MPRRRRRRRrM',
+  'MPRrRRRrRrM',
+  'MPRRrRrRRrM',
+  'MPRRRrRRRrM',
+  'MPRRrRrRRrM',
+  'MPRrRRRrRrM',
+  'MPRRRRRRRrM',
+  'MRRRRRRRRrM',
+  'MMMMMMMMMMM',
 ];
 
 // --- Bullet tracer (points right; rotated to the shot angle) ----------------

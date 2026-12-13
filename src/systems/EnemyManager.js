@@ -6,7 +6,7 @@
 // Each enemy is an arcade sprite with gravity, so it drops onto the ground.
 // Steering is deliberately simple: walk toward the player, and hop when a wall
 // blocks the way or the ground runs out (that's how they climb steps and leap
-// acid pits). Enemies that land in acid are recycled back into the pool.
+// sludge pits). Enemies that land in the sludge are recycled back into the pool.
 // =============================================================================
 
 import { CONFIG } from '../config.js';

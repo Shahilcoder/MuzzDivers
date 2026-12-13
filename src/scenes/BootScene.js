@@ -4,7 +4,7 @@
 // GameScene).
 //
 // Characters are pixel art (data in src/assets/sprites.js); the world (tiles,
-// decor, backdrop) is painted in src/assets/terrainArt.js; glow and
+// backdrop) is painted in src/assets/terrainArt.js; glow and
 // joystick are simple shapes drawn with the Graphics API. Nothing else in the
 // codebase references raw art, so this is the ONE place art gets swapped.
 // =============================================================================
@@ -15,7 +15,7 @@ import { CONFIG } from '../config.js';
 // builds. A bare path would only resolve for files placed in public/.
 import musicUrl from '../assets/audio/PROVANT_Fatestrange_Fake.mp3';
 import * as SPR from '../assets/sprites.js';
-import { createTileset, createDecor, createBackdrop } from '../assets/terrainArt.js';
+import { createTileset, createBackdrop } from '../assets/terrainArt.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() {
@@ -58,7 +58,9 @@ export default class BootScene extends Phaser.Scene {
     SPR.BUG_WALK.forEach((f, i) => gen(i === 0 ? 'enemy' : `enemy_walk${i}`, f));
     gen('bullet', SPR.BULLET);
     gen('eggs', SPR.EGG_NEST);
-    gen('plant', SPR.PLANT);
+    for (const key of ['BUSH', 'BONES_SKULL', 'BONES_RIBS', 'BONES_PILE', 'PICKUP']) {
+      gen(key.toLowerCase(), SPR[key]);
+    }
 
     const keys = (prefix) =>
       Object.keys(SPR.PLAYER_FRAMES)
@@ -87,7 +89,6 @@ export default class BootScene extends Phaser.Scene {
     const g = this.make.graphics({ x: 0, y: 0, add: false });
 
     createTileset(this);
-    createDecor(this);
     createBackdrop(this);
 
     // Super-mode aura — a soft radial glow that fades to transparent at the

@@ -14,11 +14,11 @@ import { LEVEL_1 } from '../levels/level1.js';
 // Frame indices in the 'tiles' strip drawn by src/assets/terrainArt.js.
 export const TILE = {
   ROCK: 0,
-  ROCK_TOP: 1, // rock with open air above: slime-edged
+  ROCK_TOP: 1, // rock with open air above: sand-crusted
   SLOPE_UP: 2, // '/'
   SLOPE_DOWN: 3, // '\'
   LEDGE: 4,
-  ACID_TOP: 5,
+  ACID_TOP: 5, // ACID = the deadly pit liquid (drawn as toxic sludge)
   ACID: 6,
   GENTLE_UP_LO: 7, // 'u'  a gentle rise is two tiles: uU
   GENTLE_UP_HI: 8, // 'U'
@@ -50,7 +50,7 @@ const CHAR = {
   '~': TILE.ACID,
 };
 // Map characters that place an object in an otherwise empty cell.
-const DECOR = { v: 'plant', h: 'vine', g: 'gem' };
+const DECOR = { v: 'bush', b: 'bones', g: 'pickup' };
 const isSlope = (i) => i in SLOPES;
 const isRockish = (i) => i === TILE.ROCK || i === TILE.ROCK_TOP || isSlope(i);
 const isAcid = (i) => i === TILE.ACID || i === TILE.ACID_TOP;

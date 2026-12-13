@@ -3,10 +3,10 @@
 A twin-aim platformer shooter for mobile browsers, built with
 [Phaser 3](https://phaser.io/) + [Vite](https://vitejs.dev/).
 
-Hold out on a hand-built alien map: climb slopes, jump up through ledges
-(hold down to drop back through), avoid the acid pits, and gun down the bugs
-pouring in from both ends with a 360° twin-stick aim. Grab gems on the hard-to-
-reach perches. Score = seconds survived + kills + gems. Best score is saved in your browser.
+Hold out on a hand-built wasteland map: climb slopes, jump up through ledges
+(hold down to drop back through), avoid the toxic sludge pits, and gun down the bugs
+pouring in from both ends with a 360° twin-stick aim. Grab supply cans on the hard-to-
+reach perches. Score = seconds survived + kills + supplies. Best score is saved in your browser.
 
 **Super mode is driven by the music.** Mark the drops in a track and the player
 gets double speed and a 6x fire rate for exactly those stretches. Bring your own
@@ -73,8 +73,8 @@ src/
     GameScene.js          orchestrates systems, colliders, scoring, game-over
     GameOverScene.js      score + best (localStorage), RETRY / CHANGE TRACK
   assets/
-    sprites.js            pixel-art data: trooper, gun, arachnid, bullet
-    terrainArt.js         painted world art: tiles, plants, vines, eggs, gems, sky
+    sprites.js            pixel-art data: trooper, gun, arachnid, bullet, props
+    terrainArt.js         painted world art: sandstone tiles, sludge, desert sky + mesas
   levels/
     level1.js             the map as ASCII (legend at the top of the file)
   objects/

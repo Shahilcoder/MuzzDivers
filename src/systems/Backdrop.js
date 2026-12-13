@@ -1,6 +1,6 @@
 // =============================================================================
-// Backdrop.js — the sky behind the level: gradient, a faint planet, and two
-// mountain ranges that scroll slower than the world (parallax).
+// Backdrop.js — the sky behind the level: dusty gradient, a hazy sun, and two
+// mesa ranges that scroll slower than the world (parallax).
 //
 // Everything is pinned to the camera (scrollFactor 0) and the mountains move by
 // shifting their tile offset, so they repeat forever sideways and never run
@@ -24,7 +24,7 @@ export default class Backdrop {
     this.maxScroll = Math.max(0, levelHeight - H);
 
     this.sky = scene.add.image(0, 0, 'sky').setOrigin(0).setScrollFactor(0).setDepth(-100);
-    this.planet = scene.add.image(0, 40, 'planet').setOrigin(0.5, 0).setScrollFactor(0.05).setDepth(-99);
+    this.sun = scene.add.image(0, 40, 'sun').setOrigin(0.5, 0).setScrollFactor(0.05).setDepth(-99);
     this.layers = LAYERS.map(([key, fx, fy, depth]) => {
       const h = scene.textures.get(key).getSourceImage().height;
       const sprite = scene.add
@@ -40,7 +40,7 @@ export default class Backdrop {
   // The view width changes with the device aspect (see main.js).
   resize(width) {
     this.sky.setDisplaySize(width, CONFIG.height);
-    this.planet.x = width * 0.62;
+    this.sun.x = width * 0.62;
     for (const l of this.layers) l.sprite.setSize(width, l.h);
   }
 

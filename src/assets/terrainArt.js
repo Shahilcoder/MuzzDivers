@@ -1,18 +1,30 @@
 // =============================================================================
-// terrainArt.js — painted (canvas-drawn) art for the level, after the
-// reference: purple cobblestone, neon slime, acid, hanging vines, gems, and a
-// purple sky with a planet and crystal mountains.
+// terrainArt.js — painted (canvas-drawn) art for the level: a deserted
+// wasteland. Sandstone strata under a pale sand crust, rusted scrap-metal
+// ledges, toxic sludge pits, and a dusty sky with a hazy sun and mesas.
 //
 // BootScene calls these once. Everything is seeded so it looks the same every
-// run. Characters stay pixel art (sprites.js); only the world is painted.
+// run. Characters and props stay pixel art (sprites.js); only the world is
+// painted.
 // =============================================================================
 
 import Phaser from 'phaser';
 import { CONFIG } from '../config.js';
 import { TILE, TILE_COUNT, SLOPES } from '../systems/Level.js';
 
-const SLIME = '#a3e635';
-const SLIME_DARK = '#4d7c0f';
+const CRUST = '#e0b27a';
+const CRUST_DARK = '#c08850';
+
+// Sandstone bands [top, height, color], the same in every tile so neighbours
+// line up into continuous strata.
+const STRATA = [
+  [0, 10, '#a8683a'],
+  [10, 14, '#8f5530'],
+  [24, 6, '#b97a45'],
+  [30, 16, '#9a5c33'],
+  [46, 8, '#7d4628'],
+  [54, 10, '#a8683a'],
+];
 
 // Make a canvas texture, hand its 2D context to `draw`, then upload it.
 function paint(scene, key, w, h, draw, nearest = false) {
@@ -27,50 +39,45 @@ function paint(scene, key, w, h, draw, nearest = false) {
 // The level's tileset: one strip of 64px frames, in the order of TILE.
 export function createTileset(scene) {
   const ts = CONFIG.level.tileSize;
-  const rnd = new Phaser.Math.RandomDataGenerator(['muzzdivers']);
+  const rnd = new Phaser.Math.RandomDataGenerator(['wasteland']);
 
   paint(scene, 'tiles', ts * TILE_COUNT, ts, (ctx) => {
-    // Cobbles on a 4x4 grid, each kept inside its cell so tiles meet seamlessly.
-    const rock = (ox, rows = 4) => {
-      ctx.fillStyle = '#1e1830';
-      ctx.fillRect(ox, 0, ts, (ts / 4) * rows);
-      const cell = ts / 4;
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < 4; c++) {
-          const x = ox + c * cell + 1;
-          const y = r * cell + 1;
-          ctx.fillStyle = rnd.pick(['#3b3158', '#433865', '#352c50']);
-          ctx.beginPath();
-          ctx.roundRect(x, y, cell - 2, cell - 2, 4);
-          ctx.fill();
-          ctx.fillStyle = 'rgba(160,140,220,0.25)'; // lit top-left facet
-          ctx.fillRect(x + 2, y + 1, cell - 7, 2);
-          ctx.fillStyle = 'rgba(0,0,0,0.25)'; // shaded bottom
-          ctx.fillRect(x + 2, y + cell - 5, cell - 6, 2);
-        }
+    // Sandstone: strata bands, thin dark seams, a few pebbles.
+    const rock = (ox) => {
+      for (const [y, h, color] of STRATA) {
+        ctx.fillStyle = color;
+        ctx.fillRect(ox, y, ts, h);
+        ctx.fillStyle = 'rgba(40,20,10,0.18)';
+        ctx.fillRect(ox, y + h - 1, ts, 1);
       }
-    };
-    // Slime hanging down from the line (x0,y0)-(x1,y1).
-    const drips = (x0, y0, x1, y1, n) => {
-      for (let i = 0; i < n; i++) {
-        const t = (i + rnd.frac()) / n;
-        const len = rnd.between(4, 14);
-        const w = rnd.between(3, 5);
-        ctx.fillStyle = SLIME;
+      // A few soft pebbles. No cracks: every rock tile is the same frame, so
+      // anything sharp lines up into an obvious repeating pattern.
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = rnd.pick(['rgba(196,138,85,0.6)', 'rgba(110,63,36,0.45)']);
         ctx.beginPath();
-        ctx.roundRect(x0 + (x1 - x0) * t - w / 2, y0 + (y1 - y0) * t, w, len, w / 2);
+        ctx.ellipse(ox + rnd.between(4, ts - 4), rnd.between(4, ts - 4), rnd.between(2, 3), rnd.between(1, 2), 0, 0, Math.PI * 2);
         ctx.fill();
       }
     };
-    const slimeLine = (x0, y0, x1, y1) => {
-      ctx.lineCap = 'round';
-      for (const [color, width, dy] of [[SLIME_DARK, 9, 2], [SLIME, 5, 0]]) {
+    // Sand crust along the walkable line (x0,y0)-(x1,y1), sitting just inside
+    // the rock.
+    const crustLine = (x0, y0, x1, y1) => {
+      ctx.lineCap = 'butt';
+      for (const [color, width, dy] of [[CRUST_DARK, 10, 4], [CRUST, 6, 2]]) {
         ctx.strokeStyle = color;
         ctx.lineWidth = width;
         ctx.beginPath();
         ctx.moveTo(x0, y0 + dy);
         ctx.lineTo(x1, y1 + dy);
         ctx.stroke();
+      }
+    };
+    // Loose pebbles scattered along a crust line.
+    const pebbles = (x0, y0, x1, y1, n) => {
+      for (let i = 0; i < n; i++) {
+        const t = (i + rnd.frac()) / n;
+        ctx.fillStyle = rnd.pick(['#f2cf9a', '#a8683a']);
+        ctx.fillRect(Math.round(x0 + (x1 - x0) * t), Math.round(y0 + (y1 - y0) * t + rnd.between(1, 4)), 2, 2);
       }
     };
     const clipped = (ox, pts, draw) => {
@@ -84,155 +91,112 @@ export function createTileset(scene) {
     };
     const FRAME = [[0, 0], [ts, 0], [ts, ts], [0, ts]];
 
-    // Rock fill, and rock top: lighter lip + slime band.
+    // Rock fill, and rock top with its sand crust.
     rock(TILE.ROCK * ts);
     const top = TILE.ROCK_TOP * ts;
     rock(top);
-    ctx.fillStyle = '#4f4475';
-    ctx.fillRect(top, 0, ts, 6);
-    ctx.fillStyle = SLIME_DARK;
-    ctx.fillRect(top, 0, ts, 5);
-    ctx.fillStyle = SLIME;
-    ctx.fillRect(top, 0, ts, 3);
-    drips(top, 3, top + ts, 3, 3);
+    clipped(top, FRAME, () => crustLine(top, 0, top + ts, 0));
+    pebbles(top, 0, top + ts, 0, 4);
 
-    // Every slope: rock under its surface line, slime along it.
+    // Every slope: rock under its surface line, crust along it.
     for (const [index, [l, r]] of Object.entries(SLOPES)) {
       const ox = index * ts;
       const y0 = l * ts;
       const y1 = r * ts;
       clipped(ox, [[0, y0], [ts, y1], [ts, ts], [0, ts]], () => {
         rock(ox);
-        drips(ox, y0, ox + ts, y1, 3);
+        crustLine(ox, y0, ox + ts, y1);
+        pebbles(ox, y0, ox + ts, y1, 3);
       });
-      clipped(ox, FRAME, () => slimeLine(ox, y0, ox + ts, y1));
     }
 
-    // Ledge: a thin slab, slime on top, drips underneath.
+    // Ledge: a rusted scrap-metal slab with rivets and rust streaks below.
     const ledge = TILE.LEDGE * ts;
-    clipped(ledge, [[0, 0], [ts, 0], [ts, 18], [ts - 6, 24], [6, 24], [0, 18]], () => rock(ledge, 2));
-    ctx.fillStyle = SLIME_DARK;
-    ctx.fillRect(ledge, 0, ts, 5);
-    ctx.fillStyle = SLIME;
+    ctx.fillStyle = '#7a4a2e';
+    ctx.fillRect(ledge, 0, ts, 20);
+    ctx.fillStyle = '#c07a48'; // worn top edge
     ctx.fillRect(ledge, 0, ts, 3);
-    drips(ledge + 8, 20, ledge + ts - 8, 20, 2);
+    ctx.fillStyle = '#4a2a18'; // shadowed bottom edge
+    ctx.fillRect(ledge, 17, ts, 3);
+    ctx.fillStyle = 'rgba(160,96,58,0.6)'; // blotchy rust
+    for (let i = 0; i < 5; i++) ctx.fillRect(ledge + rnd.between(2, ts - 12), rnd.between(4, 12), rnd.between(4, 10), rnd.between(2, 4));
+    for (let x = 8; x < ts; x += 16) {
+      ctx.fillStyle = '#3a2012';
+      ctx.fillRect(ledge + x, 9, 4, 4);
+      ctx.fillStyle = '#d0905a';
+      ctx.fillRect(ledge + x, 9, 2, 2);
+    }
+    ctx.fillStyle = 'rgba(122,74,46,0.7)';
+    for (let i = 0; i < 2; i++) ctx.fillRect(ledge + rnd.between(6, ts - 8), 20, 2, rnd.between(5, 12));
 
-    // Acid surface + acid fill.
+    // Toxic sludge: surface + fill.
     for (const [ox, y] of [[TILE.ACID_TOP * ts, 10], [TILE.ACID * ts, 0]]) {
+      // Only the surface frame fades; the fill is flat at the fade's end color
+      // so stacked sludge tiles don't stripe.
       const grad = ctx.createLinearGradient(0, y, 0, ts);
-      grad.addColorStop(0, '#9be22d');
-      grad.addColorStop(1, '#4d8a12');
+      grad.addColorStop(0, y ? '#9aa32b' : '#4f5814');
+      grad.addColorStop(1, '#4f5814');
       ctx.fillStyle = grad;
       ctx.fillRect(ox, y, ts, ts - y);
-      ctx.fillStyle = 'rgba(217,249,157,0.6)'; // bubbles
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = i % 2 ? 'rgba(50,58,8,0.55)' : 'rgba(205,212,100,0.45)'; // murky blobs + bubbles
         ctx.beginPath();
-        ctx.arc(ox + rnd.between(6, ts - 6), rnd.between(y + 8, ts - 6), rnd.between(2, 4), 0, Math.PI * 2);
+        ctx.arc(ox + rnd.between(6, ts - 6), rnd.between(y + 8, ts - 6), rnd.between(2, 5), 0, Math.PI * 2);
         ctx.fill();
       }
     }
-    ctx.fillStyle = '#d9f99d'; // wavy surface highlight
+    ctx.fillStyle = '#c2c85a'; // dull scummy surface
     for (let x = 0; x < ts; x += 2) {
       ctx.fillRect(TILE.ACID_TOP * ts + x, 10 + Math.round(Math.sin((x / ts) * Math.PI * 4) * 2), 2, 3);
     }
   }, true);
 }
 
-// A leaf: a pointed ellipse at (x, y), rotated by `angle`.
-function leaf(ctx, x, y, angle, len = 12) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  ctx.fillStyle = '#3f9142';
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(len / 2, -len / 3, len, 0);
-  ctx.quadraticCurveTo(len / 2, len / 3, 0, 0);
-  ctx.fill();
-  ctx.strokeStyle = '#86d47a';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(1, 0);
-  ctx.lineTo(len - 2, 0);
-  ctx.stroke();
-  ctx.restore();
-}
-
-// Decorations: a hanging vine and a gem (drawn pale so a tint can color it).
-// The plant and egg nest are pixel art in sprites.js.
-export function createDecor(scene) {
-  // Hanging vine: a long wavy red-green strand with alternating leaves.
-  paint(scene, 'vine', 40, 200, (ctx) => {
-    const strand = (width, color) => {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      for (let y = 0; y <= 196; y += 4) ctx.lineTo(20 + Math.sin(y / 22) * 6, y);
-      ctx.stroke();
-    };
-    strand(5, '#8f2639');
-    strand(2, '#3f8f3a');
-    for (let y = 24, side = 1; y < 190; y += 26, side = -side) {
-      leaf(ctx, 20 + Math.sin(y / 22) * 6, y, side > 0 ? -0.5 : Math.PI + 0.5, 13);
-    }
-  });
-
-  // Gem: a faceted hexagon in greys; GameScene tints it green / cyan / pink.
-  paint(scene, 'gem', 30, 32, (ctx) => {
-    const P = [[15, 1], [28, 9], [28, 23], [15, 31], [2, 23], [2, 9]];
-    const poly = (pts, color) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      pts.forEach(([x, y]) => ctx.lineTo(x, y));
-      ctx.closePath();
-      ctx.fill();
-    };
-    poly(P, '#6b7280'); // outline
-    poly([[15, 4], [25, 10], [25, 22], [15, 28], [5, 22], [5, 10]], '#d1d5db');
-    poly([[15, 4], [25, 10], [15, 14], [5, 10]], '#ffffff'); // top facet
-    poly([[5, 22], [15, 18], [25, 22], [15, 28]], '#9ca3af'); // bottom facet
-    poly([[9, 9], [13, 7], [11, 13]], '#ffffff'); // glint
-  });
-}
-
-// Backdrop: sky gradient, a big faint planet, two tileable mountain ranges.
+// Backdrop: dusty sky gradient, a hazy sun, two tileable mesa ranges.
 export function createBackdrop(scene) {
   const H = CONFIG.height;
   paint(scene, 'sky', 4, H, (ctx) => {
     const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#160c2c');
-    grad.addColorStop(0.55, '#3a1c5c');
-    grad.addColorStop(1, '#6a2a6c');
+    grad.addColorStop(0, '#7a3f28');
+    grad.addColorStop(0.55, '#d98a4a');
+    grad.addColorStop(1, '#f2c98e');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 4, H);
   });
 
-  paint(scene, 'planet', 420, 420, (ctx) => {
-    const grad = ctx.createRadialGradient(170, 160, 20, 210, 210, 210);
-    grad.addColorStop(0, 'rgba(232,140,190,0.42)');
-    grad.addColorStop(0.85, 'rgba(190,90,160,0.28)');
-    grad.addColorStop(1, 'rgba(190,90,160,0)');
+  paint(scene, 'sun', 360, 360, (ctx) => {
+    const grad = ctx.createRadialGradient(180, 180, 0, 180, 180, 180);
+    grad.addColorStop(0, 'rgba(255,246,220,1)');
+    grad.addColorStop(0.3, 'rgba(255,240,200,0.95)');
+    grad.addColorStop(0.36, 'rgba(255,214,150,0.35)');
+    grad.addColorStop(1, 'rgba(255,200,130,0)');
     ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(210, 210, 210, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(0, 0, 360, 360);
   });
 
-  // Jagged crystal peaks. The outline starts and ends at the same height and
-  // is solid below, so the strip tiles horizontally with no seam.
-  const mountains = (key, seed, peakMin, peakMax, fill, edge) => {
+  // Flat-topped mesas and buttes with faint strata. The outline starts and
+  // ends at the base height and is solid below, so the strip tiles with no seam.
+  const mesas = (key, seed, topMin, topMax, base, fill, edge, band) => {
     const rnd = new Phaser.Math.RandomDataGenerator([seed]);
     const W = 1024;
     const MH = 420;
     paint(scene, key, W, MH, (ctx) => {
-      const pts = [[0, peakMax]];
-      for (let x = 0; x < W - 120; ) {
-        x += rnd.between(50, 110);
-        pts.push([x, rnd.between(peakMin, peakMax)]); // peak
-        x += rnd.between(30, 70);
-        pts.push([x, rnd.between(peakMax, peakMax + 60)]); // valley
+      const pts = [[0, base]];
+      for (let x = rnd.between(20, 80); x < W - 340; ) { // leave room: one mesa spans up to ~320px
+        const top = rnd.between(topMin, topMax);
+        pts.push([x, base], [(x += rnd.between(8, 22)), top]); // steep rise
+        x += rnd.between(50, 190); // flat top
+        if (rnd.frac() < 0.5) {
+          pts.push([x, top], [(x += rnd.between(4, 10)), top + rnd.between(20, 50)]); // weathered step
+          x += rnd.between(20, 60);
+          pts.push([x, pts[pts.length - 1][1]]);
+        } else {
+          pts.push([x, top]);
+        }
+        pts.push([(x += rnd.between(8, 22)), base]); // steep fall
+        x += rnd.between(40, 140); // desert floor gap
       }
-      pts.push([W, peakMax]);
+      pts.push([W, base]);
       ctx.fillStyle = fill;
       ctx.beginPath();
       ctx.moveTo(0, MH);
@@ -240,13 +204,18 @@ export function createBackdrop(scene) {
       ctx.lineTo(W, MH);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = edge; // lit ridge line
+      // Faint horizontal strata, only on the mesas themselves.
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillStyle = band;
+      for (let y = topMin + 18; y < base; y += 26) ctx.fillRect(0, y, W, 6);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = edge; // sunlit rim
       ctx.lineWidth = 2;
       ctx.beginPath();
       pts.forEach(([x, y]) => ctx.lineTo(x, y));
       ctx.stroke();
     });
   };
-  mountains('mountainsFar', 'far', 20, 170, '#2c1a4d', '#4a3274');
-  mountains('mountainsNear', 'near', 90, 230, '#20123a', '#3b2660');
+  mesas('mountainsFar', 'far', 60, 170, 260, '#c07a4c', '#d8956a', 'rgba(255,220,170,0.12)');
+  mesas('mountainsNear', 'near', 150, 240, 320, '#8e4f30', '#a8643c', 'rgba(255,200,150,0.10)');
 }

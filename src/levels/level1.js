@@ -5,7 +5,7 @@
 //   /  45° slope rising to the right        \  45° slope falling to the right
 //   uU gentle rise (two tiles, same row)    dD gentle fall (two tiles)
 //   ~  acid (deadly)  P  player start       L / R  enemy spawns (far ends)
-//   g  gem pickup     v  curly plant        h  vine hanging from the ledge above
+//   g  supply pickup  v  dry bush           b  bones (skull, ribs, pile in map order)
 //
 // Physics limits to respect when editing: a jump clears ~2.5 tiles, so rock
 // steps are at most 2 tiles high, ledges sit 2 tiles above what you stand on,
@@ -19,15 +19,15 @@ export const LEVEL_1 = [
   String.raw`......................................................`,
   String.raw`.........................gg...........................`,
   String.raw`..................ggv...====..........................`,
-  String.raw`.................====..............gg.................`,
+  String.raw`.................====.........v....gg.................`,
   String.raw`..............g..............===.=====................`,
-  String.raw`.............===..............h...h..h................`,
-  String.raw`v.L.g.v...................===...........====.....g.R.v`,
-  String.raw`#######dD........===.......h.Pv...........h....uU#####`,
-  String.raw`#########dD.......h......./####\......===....uU#######`,
-  String.raw`###########\..===....g.../######\...g......uU#########`,
-  String.raw`############\..h..v...../########\.......#############`,
-  String.raw`####################...############....v.#############`,
+  String.raw`.............===......................................`,
+  String.raw`v.L.gbv...................===...........====.....g.R.v`,
+  String.raw`#######dD........===.......b.Pv................uU#####`,
+  String.raw`#########dD.............../####\......===....uU#######`,
+  String.raw`###########\..===....g.../######\...g....v.uU#########`,
+  String.raw`############\v....v....v/########\.......#############`,
+  String.raw`####################...############...v.b#############`,
   String.raw`####################...############...################`,
   String.raw`####################...############...################`,
   String.raw`####################...############...################`,

@@ -108,8 +108,8 @@ export default class GameScene extends Phaser.Scene {
       }
     );
 
-    // --- Decorations, gem pickups, egg nests ------------------------------
-    this.gemBonus = 0;
+    // --- Props, supply pickups, egg nests --------------------------------
+    this.pickupBonus = 0;
     this.createDecor();
 
     // --- Camera ----------------------------------------------------------
@@ -163,42 +163,31 @@ export default class GameScene extends Phaser.Scene {
     this.layoutUI(this.scale.gameSize);
   }
 
-  // Place the map's decorations (level.decor), the gem pickups, and an egg
-  // nest at each enemy spawn. All scenery except the gems.
+  // Place the map's props (level.decor): dry bushes, the three bone piles and
+  // the supply pickups, plus an egg nest at each enemy spawn. All scenery
+  // except the pickups.
   createDecor() {
     const ts = this.level.tileSize;
-    const GEM_TINTS = [0x4ade80, 0x38bdf8, 0xf472b6];
-    this.gems = this.physics.add.staticGroup();
+    const BONES = ['bones_skull', 'bones_ribs', 'bones_pile']; // in map order
+    let bones = 0;
+    this.pickups = this.physics.add.staticGroup();
 
     for (const { kind, x, y } of this.level.decor) {
-      if (kind === 'plant') {
-        // Root sunk into the slime band of the ground below the cell.
-        this.add.image(x, y + ts / 2 + 6, 'plant').setOrigin(0.5, 1).setDepth(-1);
-      } else if (kind === 'vine') {
-        // Hangs from the underside of the ledge slab in the cell above.
-        const top = y - ts / 2 - 40;
-        const vine = this.add.image(x, top, 'vine').setOrigin(0.5, 0).setDepth(-1);
-        // Cut it short above whatever ground is below, so it never pokes in.
-        let ground = y;
-        while (ground < this.level.height && !this.level.isGroundAt(x, ground)) ground += ts;
-        const groundTop = Math.floor(ground / ts) * ts;
-        vine.setCrop(0, 0, vine.width, Math.min(vine.height, groundTop - top - 12));
-        this.tweens.add({
-          targets: vine,
-          angle: { from: -3, to: 3 },
-          duration: Phaser.Math.Between(1800, 2600),
-          yoyo: true,
-          repeat: -1,
-          ease: 'Sine.easeInOut',
-        });
-      } else if (kind === 'gem') {
-        const gem = this.gems.create(x, y, 'gem').setTint(Phaser.Utils.Array.GetRandom(GEM_TINTS));
+      // Ground props: feet on the ground at the bottom of the cell, the sand
+      // mound in their last rows sunk into the crust.
+      const ground = y + ts / 2 + 4;
+      if (kind === 'bush') {
+        this.add.image(x, ground, 'bush').setOrigin(0.5, 1).setDepth(-1).setFlipX(Math.random() < 0.5);
+      } else if (kind === 'bones') {
+        this.add.image(x, ground, BONES[bones++ % BONES.length]).setOrigin(0.5, 1).setDepth(-1);
+      } else if (kind === 'pickup') {
+        const pickup = this.pickups.create(x, y, 'pickup');
         // Visual bob only; the static body stays put at the cell center.
-        this.tweens.add({ targets: gem, y: y - 6, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: Phaser.Math.Between(0, 900) });
+        this.tweens.add({ targets: pickup, y: y - 6, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: Phaser.Math.Between(0, 900) });
       }
     }
 
-    this.physics.add.overlap(this.player, this.gems, (player, gem) => this.collectGem(gem));
+    this.physics.add.overlap(this.player, this.pickups, (player, pickup) => this.collectPickup(pickup));
 
     // Egg nests sit on the spawn points; the matching nest wobbles whenever a
     // bug comes out of it (EnemyManager emits 'enemy-spawn' with the index).
@@ -213,18 +202,18 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
-  // Bank a gem's points, hide it, and bring it back after respawnMs.
-  collectGem(gem) {
-    gem.disableBody(true, true);
-    this.gemBonus += CONFIG.gems.points;
+  // Bank a pickup's points, hide it, and bring it back after respawnMs.
+  collectPickup(pickup) {
+    pickup.disableBody(true, true);
+    this.pickupBonus += CONFIG.pickups.points;
 
     const pop = this.add
-      .text(gem.x, gem.y, `+${CONFIG.gems.points}`, { fontFamily: 'monospace', fontSize: '22px', color: '#fde047', fontStyle: 'bold' })
+      .text(pickup.x, pickup.y, `+${CONFIG.pickups.points}`, { fontFamily: 'monospace', fontSize: '22px', color: '#fde047', fontStyle: 'bold' })
       .setOrigin(0.5)
       .setDepth(20);
-    this.tweens.add({ targets: pop, y: gem.y - 50, alpha: 0, duration: 700, onComplete: () => pop.destroy() });
+    this.tweens.add({ targets: pop, y: pickup.y - 50, alpha: 0, duration: 700, onComplete: () => pop.destroy() });
 
-    this.time.delayedCall(CONFIG.gems.respawnMs, () => gem.enableBody(false, 0, 0, true, true));
+    this.time.delayedCall(CONFIG.pickups.respawnMs, () => pickup.enableBody(false, 0, 0, true, true));
   }
 
   // Re-position the size-dependent UI after the canvas dimensions change.
@@ -326,7 +315,7 @@ export default class GameScene extends Phaser.Scene {
     return (
       seconds * CONFIG.scoring.pointsPerSecond +
       this.kills * CONFIG.scoring.killPoints +
-      this.gemBonus
+      this.pickupBonus
     );
   }
 
