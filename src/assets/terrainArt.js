@@ -1,7 +1,7 @@
 // =============================================================================
 // terrainArt.js — painted (canvas-drawn) art for the level, after the
-// reference: purple cobblestone, neon slime, acid, curly alien plants, eggs,
-// gems, and a purple sky with a planet and crystal mountains.
+// reference: purple cobblestone, neon slime, acid, hanging vines, gems, and a
+// purple sky with a planet and crystal mountains.
 //
 // BootScene calls these once. Everything is seeded so it looks the same every
 // run. Characters stay pixel art (sprites.js); only the world is painted.
@@ -158,37 +158,9 @@ function leaf(ctx, x, y, angle, len = 12) {
   ctx.restore();
 }
 
-// Decorations: a curly plant, a hanging vine, an egg nest, a gem (drawn pale
-// so a tint can color it).
+// Decorations: a hanging vine and a gem (drawn pale so a tint can color it).
+// The plant and egg nest are pixel art in sprites.js.
 export function createDecor(scene) {
-  const rnd = new Phaser.Math.RandomDataGenerator(['decor']);
-
-  // Curly alien plant: a red-edged green stalk that curls over at the top.
-  paint(scene, 'plant', 72, 112, (ctx) => {
-    const stalk = (width, color) => {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(36, 110);
-      ctx.bezierCurveTo(20, 80, 56, 50, 40, 26);
-      ctx.bezierCurveTo(30, 10, 10, 18, 16, 32);
-      ctx.bezierCurveTo(20, 42, 32, 36, 28, 28);
-      ctx.stroke();
-    };
-    stalk(11, '#8f2639');
-    stalk(7, '#3f8f3a');
-    stalk(2, '#7fd36b');
-    leaf(ctx, 30, 84, Math.PI * 1.1, 18);
-    leaf(ctx, 44, 66, -0.4, 16);
-    leaf(ctx, 47, 40, -0.9, 13);
-    leaf(ctx, 18, 22, Math.PI * 1.3, 10);
-    ctx.fillStyle = SLIME; // slime pooled around the root
-    ctx.beginPath();
-    ctx.ellipse(36, 108, 16, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
   // Hanging vine: a long wavy red-green strand with alternating leaves.
   paint(scene, 'vine', 40, 200, (ctx) => {
     const strand = (width, color) => {
@@ -203,31 +175,6 @@ export function createDecor(scene) {
     for (let y = 24, side = 1; y < 190; y += 26, side = -side) {
       leaf(ctx, 20 + Math.sin(y / 22) * 6, y, side > 0 ? -0.5 : Math.PI + 0.5, 13);
     }
-  });
-
-  // Egg nest: three pale mottled eggs on a slime base.
-  paint(scene, 'eggs', 104, 72, (ctx) => {
-    ctx.fillStyle = SLIME_DARK;
-    ctx.beginPath();
-    ctx.ellipse(52, 66, 48, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
-    for (const [x, y, rx, ry] of [[28, 44, 18, 23], [76, 46, 17, 21], [52, 38, 21, 29]]) {
-      const grad = ctx.createRadialGradient(x - rx / 3, y - ry / 3, 2, x, y, ry);
-      grad.addColorStop(0, '#f4f1ff');
-      grad.addColorStop(1, '#9a90bf');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(90,70,140,0.45)'; // mottling
-      for (let i = 0; i < 6; i++) {
-        ctx.beginPath();
-        ctx.arc(x + rnd.between(-rx + 6, rx - 6), y + rnd.between(-ry + 8, ry - 6), rnd.between(2, 4), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.fillStyle = SLIME; // slime on the base
-    ctx.fillRect(8, 62, 88, 3);
   });
 
   // Gem: a faceted hexagon in greys; GameScene tints it green / cyan / pink.

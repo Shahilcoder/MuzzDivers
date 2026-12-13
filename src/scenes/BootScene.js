@@ -57,6 +57,8 @@ export default class BootScene extends Phaser.Scene {
     gen('casing', SPR.CASING, SPR.TROOPER_PIXEL);
     SPR.BUG_WALK.forEach((f, i) => gen(i === 0 ? 'enemy' : `enemy_walk${i}`, f));
     gen('bullet', SPR.BULLET);
+    gen('eggs', SPR.EGG_NEST);
+    gen('plant', SPR.PLANT);
 
     const keys = (prefix) =>
       Object.keys(SPR.PLAYER_FRAMES)

@@ -40,6 +40,19 @@ export const PALETTE = {
   e: '#ff5a1f', // eye glow
   E: '#ffe14a', // eye core
   t: '#d9c79a', // mandible / leg tips
+  // Egg nest
+  i: '#f4f1ff', // shell lit
+  I: '#c9c2e3', // shell
+  j: '#8a80b0', // shell shade
+  J: '#6a5a9c', // mottling
+  z: '#2a1f45', // shell outline
+  // Alien plant (outline uses the arachnid's x)
+  a: '#3f8f3a', // stalk / leaf
+  A: '#7fd36b', // stalk / leaf highlight
+  r: '#a8324a', // red rim
+  // Slime (matches the level tiles)
+  s: '#a3e635',
+  S: '#4d7c0f',
   // Bullet
   b: '#fff3a0',
   B: '#ffb52e',
@@ -574,6 +587,73 @@ export const BUG_WALK = [
     '..t..t............t....t..'
   ],
   ];
+
+// --- Level decor (PIXEL px per art pixel) ---------------------------------
+// Egg nest sits on each enemy spawn; plants stand on the ground. Both are
+// bottom-anchored with a slime puddle in the last rows.
+export const EGG_NEST = [
+  '..................................',
+  '...............zzzz...............',
+  '..............ziiiiz..............',
+  '.............ziiiiiiz.............',
+  '............ziiiiiiIIz............',
+  '...........ziiiiiiIIIIz...........',
+  '.......zzzzziiiiiIIIIIz...........',
+  '......ziiiziiWiiIIIJIjjzzzz.......',
+  '.....ziiiiziiiiIIIIIjjjziiizz.....',
+  '....ziiiiiziiiJIIIIjjjjziiiIIz....',
+  '...ziiWiiziiiIIIIIjjjjjjziIIIz....',
+  '...ziiiiIziiIIIIIjjjjjjjzIIIIjz...',
+  '..ziiJiIIziIIIIIIjjjjjjjzIIIjjz...',
+  '..ziiIIIIzIIIIIIjjjjjjjJzIIJjjjz..',
+  '..ziIIIIIzIIIJIjjjjjJjJJzIjjjjjz..',
+  '..zIIIIIjzIIIIjjjjjjjJJJzjjjjjjz..',
+  '..zIIIJjjjzIIjjjjjjjJJJzjjjjjjJz..',
+  '..zIIIjjjjzIjjjjJjjJJJJzjjjjjJJz..',
+  '...zIjjjjjJzjjjjjjJJJJzjjjjjJJz...',
+  '...zjjjjjjJzjjjjjJJJJJzjjjjJJJz...',
+  '....zssssssssssssssssssssssssz....',
+  'sssSSSsSSSSsSSSSsSSSSsSSSSsSSSSsss',
+  'SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS',
+  '.....SSSSSSSSSSSSSSSSSSSSSSSS.....',
+];
+
+export const PLANT = [
+  '.......xxxxx............',
+  '......xrrrrrxx..........',
+  '.....xrAaAaarrx.........',
+  '....xrArrrrrAarx........',
+  '...xrArxxxxrAarx........',
+  '...xrArx...xrAarx.......',
+  '...xrArx...xrAarx.......',
+  '....xrrxxxx.xrarx.......',
+  '....xrarrrrxxrAax.......',
+  '.....xrrrrrxxrAarxx.....',
+  '......xxxxx.xrAaraaxx...',
+  '............xrAarAAaax..',
+  '............xrAaxaaaaax.',
+  '............xAarxxxaax..',
+  '.......xx..xrAarx..xx...',
+  '.....xxaax.xrAarx.......',
+  '....xaaAAaxrAaax........',
+  '...xaaaaaxxrAarxxx......',
+  '....xaaxx.xrAarxaaxx....',
+  '.....xx..xrAarxaAAaax...',
+  '.........xrAarxxaaaaax..',
+  '........xrAAarx.xxaax...',
+  '........xrAarx....xx....',
+  '......xxxrAarx..........',
+  '....xxaaxAAarx..........',
+  '...xaaAArAaarx..........',
+  '..xaaaaarAaax...........',
+  '...xaaxxrAarx...........',
+  '....xx.xrAaax...........',
+  '.......xrAaarx..........',
+  '.......xrAAarx..........',
+  '........xrAarx..........',
+  '........srAAarsss.......',
+  '......sSSSSSSSSSSSs.....',
+];
 
 // --- Bullet tracer (points right; rotated to the shot angle) ----------------
 export const BULLET = ['..BBbb', 'BBbbbb'];
