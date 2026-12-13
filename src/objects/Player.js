@@ -23,7 +23,6 @@ const FIRE_STAGE_MS = [45, 90];
 const FIRE_STAGE_TEX = ['player_gunFire0', 'player_gunFire1', 'player_gun'];
 const FIRE_KICK_PX = [4, 2, 0];
 const LOW_READY = 0.35; // rad the rifle dips when not aiming
-const MUZZLE_PX = 52; // shoulder -> barrel tip on the gun texture
 
 export default class Player extends Phaser.Physics.Arcade.Sprite {
   constructor(scene, x, y, bulletPool) {
@@ -33,9 +32,9 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
 
     this.bulletPool = bulletPool;
 
-    // Body setup: collide with world bounds is OFF on the sides (endless world),
-    // gravity comes from the global arcade config.
-    this.setCollideWorldBounds(false);
+    // Body setup: the map edges are walls (world bounds = level size), gravity
+    // comes from the global arcade config.
+    this.setCollideWorldBounds(true);
     this.fitBody();
 
     // State
@@ -172,12 +171,12 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
 
   // Kick a spent casing out of the ejection port (a little ahead of the
   // shoulder along the barrel), flung up and back.
-  ejectCasing() {
+  ejectCasing(shoulder) {
     const port = 14;
     this.casingAngle = this.flipX ? -70 : -110;
     this.casings.emitParticleAt(
-      this.gun.x + Math.cos(this.gun.rotation) * port,
-      this.gun.y + Math.sin(this.gun.rotation) * port,
+      shoulder.x + Math.cos(this.aimAngle) * port,
+      shoulder.y + Math.sin(this.aimAngle) * port,
       1
     );
   }
@@ -194,6 +193,13 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     if (pushingUp && this.body.onFloor()) {
       this.setVelocityY(CONFIG.player.jumpVelocity);
     }
+
+    // Drop: pushing down while standing lets ledges ignore us for a moment
+    // (Level.process reads dropUntil). Does nothing on rock.
+    const pushingDown = leftStick.y > CONFIG.player.jumpThreshold;
+    if (pushingDown && this.body.onFloor()) {
+      this.dropUntil = this.scene.time.now + CONFIG.player.dropMs;
+    }
   }
 
   handleAimAndFire(time, rightStick) {
@@ -208,11 +214,14 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       (this.superMode ? CONFIG.superMode.fireRateDivisor : 1);
     if (time - this.lastFireTime >= cooldown) {
       this.lastFireTime = time;
-      // Spawn the bullet at the rifle's muzzle (shoulder + barrel length).
-      const bx = this.gun.x + Math.cos(this.aimAngle) * MUZZLE_PX;
-      const by = this.gun.y + Math.sin(this.aimAngle) * MUZZLE_PX;
-      this.bulletPool.fire(bx, by, this.aimAngle);
-      this.ejectCasing();
+      // Fire from this frame's shoulder: this.gun is only placed later, in
+      // updateVisuals, so its transform is a frame old. The shoulder (not the
+      // muzzle) also lets shots hit enemies already overlapping the trooper;
+      // bullets draw under the body and rifle, so the first frame is hidden.
+      this.setFlipX(Math.cos(this.aimAngle) < 0);
+      const shoulder = this.localToWorld(SHOULDER.x, SHOULDER.y);
+      this.bulletPool.fire(shoulder.x, shoulder.y, this.aimAngle);
+      this.ejectCasing(shoulder);
       // Announce the shot so effects (camera shake, future muzzle flash/SFX)
       // can react without Player knowing about them. Sprites are EventEmitters.
       this.emit('fire');

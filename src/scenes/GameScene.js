@@ -2,9 +2,9 @@
 // GameScene — the orchestrator. It owns nothing complicated itself; instead it
 // creates the systems (player, bullets, terrain, enemies, controls), wires the
 // colliders, and on each frame reads input → updates systems → updates HUD →
-// checks lose conditions (fell in a pit, or health drained by enemy contact).
+// checks lose conditions (fell in acid, or health drained by enemy contact).
 //
-// Per-frame flow lives in update(): read input → drive player → update terrain,
+// Per-frame flow lives in update(): read input → drive player → update
 // enemies, bullets → update score/HUD → check lose conditions.
 // =============================================================================
 
@@ -14,7 +14,7 @@ import Player from '../objects/Player.js';
 import BulletPool from '../systems/BulletPool.js';
 import DesktopControls from '../systems/DesktopControls.js';
 import VirtualJoystick from '../systems/VirtualJoystick.js';
-import TerrainGenerator from '../systems/TerrainGenerator.js';
+import Level from '../systems/Level.js';
 import EnemyManager from '../systems/EnemyManager.js';
 import SuperModeEffects from '../systems/SuperModeEffects.js';
 import { defaultTrackDescriptor } from '../systems/trackSource.js';
@@ -25,12 +25,16 @@ export default class GameScene extends Phaser.Scene {
   }
 
   create() {
+    // --- Level (finite hand-built map) -----------------------------------
+    this.level = new Level(this);
+    this.physics.world.setBounds(0, 0, this.level.width, this.level.height);
+
     // --- Systems ---------------------------------------------------------
     this.bulletPool = new BulletPool(this);
     this.player = new Player(
       this,
-      CONFIG.player.startX,
-      CONFIG.player.startY,
+      this.level.playerStart.x,
+      this.level.playerStart.y,
       this.bulletPool
     );
     this.desktop = new DesktopControls(this);
@@ -62,16 +66,23 @@ export default class GameScene extends Phaser.Scene {
       height: this.scale.height,
     });
 
-    // --- Terrain (endless ground + pits) ---------------------------------
-    this.terrain = new TerrainGenerator(this);
-
     // --- Enemies ---------------------------------------------------------
-    this.enemies = new EnemyManager(this, this.terrain);
+    this.enemies = new EnemyManager(this, this.level);
     this.kills = 0;
 
     // --- Colliders / overlaps -------------------------------------------
-    this.physics.add.collider(this.player, this.terrain.group);
-    this.physics.add.collider(this.enemies.group, this.terrain.group);
+    // level.process handles slopes and drop-through ledges.
+    const layer = this.level.layer;
+    this.physics.add.collider(this.player, layer, null, this.level.process);
+    this.physics.add.collider(this.enemies.group, layer, null, this.level.process);
+
+    // Bullets stop on rock (fly through ledges, and the air above slopes).
+    this.physics.add.overlap(
+      this.bulletPool.group,
+      layer,
+      (bullet) => this.bulletPool.recycle(bullet),
+      (bullet) => bullet.active && this.level.isSolidAt(bullet.x, bullet.y)
+    );
 
     // Bullet hits enemy → damage enemy, recycle bullet, count the kill.
     this.physics.add.overlap(
@@ -99,6 +110,7 @@ export default class GameScene extends Phaser.Scene {
     // Follow the player. A vertical dead-zone keeps the view steady during
     // small jumps instead of bobbing with every hop.
     const cam = this.cameras.main;
+    cam.setBounds(0, 0, this.level.width, this.level.height);
     cam.startFollow(this.player, true, 0.12, 0.12);
     cam.setDeadzone(0, CONFIG.height * 0.4);
 
@@ -135,9 +147,7 @@ export default class GameScene extends Phaser.Scene {
     // --- Scoring + HUD ---------------------------------------------------
     this.isGameOver = false;
     this.superMode = false; // driven automatically by the music (see update)
-    // Furthest rightward progress, in world px, ever reached. Score never drops
-    // when you backtrack — only moving past your record counts.
-    this.maxDistance = 0;
+    this.startTime = this.time.now; // score counts seconds survived from here
     this.createHUD();
 
     // Re-anchor HUD + joystick zones whenever the canvas is resized (window
@@ -239,12 +249,13 @@ export default class GameScene extends Phaser.Scene {
     return this.superWindows.some((w) => seconds >= w.start && seconds <= w.end);
   }
 
-  // Current score = distance progress + kill bonus.
+  // Current score = seconds survived + kill bonus.
   computeScore() {
-    const distScore = Math.floor(
-      this.maxDistance / CONFIG.scoring.distanceDivisor
+    const seconds = Math.floor((this.time.now - this.startTime) / 1000);
+    return (
+      seconds * CONFIG.scoring.pointsPerSecond +
+      this.kills * CONFIG.scoring.killPoints
     );
-    return distScore + this.kills * CONFIG.scoring.killPoints;
   }
 
   // Redraw the health bar and refresh the score text.
@@ -292,27 +303,22 @@ export default class GameScene extends Phaser.Scene {
     this.player.update(time, leftStick, rightStick);
     this.superFx.update(time);
 
-    // 3. Extend/recycle terrain ahead of and behind the camera.
-    this.terrain.update(this.cameras.main.scrollX);
+    // 3. Spawn/steer/recycle enemies.
+    this.enemies.update(time, this.player);
 
-    // 4. Spawn/steer/recycle enemies.
-    this.enemies.update(time, this.player, this.cameras.main.scrollX);
-
-    // 5. Recycle spent bullets.
+    // 4. Recycle spent bullets.
     this.bulletPool.update(this.cameras.main.scrollX);
 
-    // 6. Drive super mode from the music's playback position. music.seek is
+    // 5. Drive super mode from the music's playback position. music.seek is
     //    0 until the browser unlocks audio on first gesture, so super mode
     //    simply stays off until the track is actually playing.
     this.setSuperMode(this.isInSuperWindow(this.music.seek));
 
-    // 7. Update score (furthest rightward progress) and the HUD.
-    const progress = this.player.x - CONFIG.player.startX;
-    if (progress > this.maxDistance) this.maxDistance = progress;
+    // 6. Update score and the HUD.
     this.updateHUD();
 
-    // 8. Lose condition: fell into a pit (below the world).
-    if (this.player.y > this.terrain.worldBottom) {
+    // 7. Lose condition: fell into acid.
+    if (this.level.isInAcid(this.player)) {
       this.endGame();
     }
   }

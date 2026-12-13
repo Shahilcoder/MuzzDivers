@@ -13,7 +13,7 @@ export const CONFIG = {
   // care about the real pixel size. Landscape-shaped on purpose.
   width: 1280,
   height: 720,
-  backgroundColor: '#1a1a2e',
+  backgroundColor: '#2a1745', // purple alien sky
 
   // --- Physics ---------------------------------------------------------------
   gravity: 1400, // downward pull (px/s^2). Higher = heavier, snappier falls.
@@ -27,8 +27,8 @@ export const CONFIG = {
     maxHealth: 100,
     contactDamage: 25, // HP lost per enemy touch
     invincibleMs: 1000, // i-frames after a hit (stops instant death)
-    startX: 200, // spawn position
-    startY: 300,
+    dropMs: 250, // how long "down" lets you fall through a ledge
+    // Spawn position comes from the 'P' in the level map.
   },
 
   // --- Bullets ---------------------------------------------------------------
@@ -159,27 +159,19 @@ export const CONFIG = {
     speed: 110, // walk speed toward the player (px/s)
     poolSize: 20,
     health: 1, // hits to kill
-    spawnIntervalMs: 1200, // minimum time between spawn attempts
-    spawnAheadMin: 500, // spawn this far ahead of the player (min)
-    spawnAheadMax: 900, // ...to this far ahead (max)
-    despawnBehind: 700, // recycle once this far behind the camera
+    spawnIntervalMs: 1200, // time between spawns (alternating L / R spawn points)
+    jumpVelocity: -700, // hop up steps and leap pits
+    leapSpeed: 300, // horizontal speed while airborne from a hop (clears a 3-tile pit)
   },
 
-  // --- Terrain (endless ground + pits) --------------------------------------
-  terrain: {
-    tileSize: 64, // one ground tile is this wide & tall
-    groundRows: 3, // how many tile rows thick the ground is
-    chunkTiles: 6, // tiles generated per "chunk" step
-    pitChance: 0.18, // probability a chunk is a pit (gap) instead of ground
-    pitTilesMin: 2, // a pit is this many tiles wide (min)
-    pitTilesMax: 3, // ...to this many (max)
-    generateAhead: 1600, // keep ground generated this far past the camera edge
-    safeStartTiles: 14, // guaranteed solid tiles at the start (no early pits)
+  // --- Level (the map itself is src/levels/level1.js) -----------------------
+  level: {
+    tileSize: 64, // one map tile is this wide & tall
   },
 
   // --- Scoring ---------------------------------------------------------------
   scoring: {
-    distanceDivisor: 50, // score = floor(maxDistance / this) + kills * killPoints
+    pointsPerSecond: 1, // score = seconds survived * this + kills * killPoints
     killPoints: 10,
     bestScoreKey: 'muzzdivers.bestScore', // localStorage key
   },

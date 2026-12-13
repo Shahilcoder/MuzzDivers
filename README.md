@@ -1,10 +1,11 @@
 # MuzzDivers
 
-An endless twin-aim platformer shooter for mobile browsers, built with
+A twin-aim platformer shooter for mobile browsers, built with
 [Phaser 3](https://phaser.io/) + [Vite](https://vitejs.dev/).
 
-Run forever to the right across procedurally generated ground, jump the pits,
-and gun down enemies with a 360° twin-stick aim. Score = distance traveled +
+Hold out on a hand-built alien map: climb slopes, jump up through ledges
+(hold down to drop back through), avoid the acid pits, and gun down the bugs
+pouring in from both ends with a 360° twin-stick aim. Score = seconds survived +
 kills. Best score is saved in your browser.
 
 **Super mode is driven by the music.** Mark the drops in a track and the player
@@ -76,8 +77,8 @@ src/
   systems/
     VirtualJoystick.js    reusable dual-stick touch control
     DesktopControls.js    keyboard/mouse fallback (same shape as a joystick)
-    TerrainGenerator.js   endless recycled ground + pits
-    EnemyManager.js       pooled enemies: spawn ahead, chase, contact damage
+    Level.js              tilemap from levels/level1.js: slopes, ledges, acid
+    EnemyManager.js       pooled enemies: spawn at map ends, chase, hop, contact damage
     BulletPool.js         pooled bullets: fire along an angle, recycle off-screen
     SuperModeEffects.js   aura/trail/tint/squash juice while super is active
     trackSource.js        the ONE place "bundled track" vs "upload" differs
