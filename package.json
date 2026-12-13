@@ -1,7 +1,7 @@
 {
   "name": "muzzdivers",
   "version": "0.1.0",
-  "description": "MuzzDivers — endless twin-aim platformer shooter (Phaser 3 + Vite)",
+  "description": "MuzzDivers — twin-aim platformer shooter (Phaser 3 + Vite)",
   "type": "module",
   "scripts": {
     "dev": "vite",

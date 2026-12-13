@@ -2,9 +2,9 @@
 // GameScene — the orchestrator. It owns nothing complicated itself; instead it
 // creates the systems (player, bullets, terrain, enemies, controls), wires the
 // colliders, and on each frame reads input → updates systems → updates HUD →
-// checks lose conditions (fell in a pit, or health drained by enemy contact).
+// checks lose conditions (fell in acid, or health drained by enemy contact).
 //
-// Per-frame flow lives in update(): read input → drive player → update terrain,
+// Per-frame flow lives in update(): read input → drive player → update
 // enemies, bullets → update score/HUD → check lose conditions.
 // =============================================================================
 
@@ -14,7 +14,8 @@ import Player from '../objects/Player.js';
 import BulletPool from '../systems/BulletPool.js';
 import DesktopControls from '../systems/DesktopControls.js';
 import VirtualJoystick from '../systems/VirtualJoystick.js';
-import TerrainGenerator from '../systems/TerrainGenerator.js';
+import Level from '../systems/Level.js';
+import Backdrop from '../systems/Backdrop.js';
 import EnemyManager from '../systems/EnemyManager.js';
 import SuperModeEffects from '../systems/SuperModeEffects.js';
 import { defaultTrackDescriptor } from '../systems/trackSource.js';
@@ -25,12 +26,17 @@ export default class GameScene extends Phaser.Scene {
   }
 
   create() {
+    // --- Level (finite hand-built map) -----------------------------------
+    this.level = new Level(this);
+    this.physics.world.setBounds(0, 0, this.level.width, this.level.height);
+    this.backdrop = new Backdrop(this, this.level.height);
+
     // --- Systems ---------------------------------------------------------
     this.bulletPool = new BulletPool(this);
     this.player = new Player(
       this,
-      CONFIG.player.startX,
-      CONFIG.player.startY,
+      this.level.playerStart.x,
+      this.level.playerStart.y,
       this.bulletPool
     );
     this.desktop = new DesktopControls(this);
@@ -62,16 +68,23 @@ export default class GameScene extends Phaser.Scene {
       height: this.scale.height,
     });
 
-    // --- Terrain (endless ground + pits) ---------------------------------
-    this.terrain = new TerrainGenerator(this);
-
     // --- Enemies ---------------------------------------------------------
-    this.enemies = new EnemyManager(this, this.terrain);
+    this.enemies = new EnemyManager(this, this.level);
     this.kills = 0;
 
     // --- Colliders / overlaps -------------------------------------------
-    this.physics.add.collider(this.player, this.terrain.group);
-    this.physics.add.collider(this.enemies.group, this.terrain.group);
+    // level.process handles slopes and drop-through ledges.
+    const layer = this.level.layer;
+    this.physics.add.collider(this.player, layer, null, this.level.process);
+    this.physics.add.collider(this.enemies.group, layer, null, this.level.process);
+
+    // Bullets stop on rock (fly through ledges, and the air above slopes).
+    this.physics.add.overlap(
+      this.bulletPool.group,
+      layer,
+      (bullet) => this.bulletPool.recycle(bullet),
+      (bullet) => bullet.active && this.level.isSolidAt(bullet.x, bullet.y)
+    );
 
     // Bullet hits enemy → damage enemy, recycle bullet, count the kill.
     this.physics.add.overlap(
@@ -95,10 +108,15 @@ export default class GameScene extends Phaser.Scene {
       }
     );
 
+    // --- Props, supply pickups, egg nests --------------------------------
+    this.pickupBonus = 0;
+    this.createDecor();
+
     // --- Camera ----------------------------------------------------------
     // Follow the player. A vertical dead-zone keeps the view steady during
     // small jumps instead of bobbing with every hop.
     const cam = this.cameras.main;
+    cam.setBounds(0, 0, this.level.width, this.level.height);
     cam.startFollow(this.player, true, 0.12, 0.12);
     cam.setDeadzone(0, CONFIG.height * 0.4);
 
@@ -130,14 +148,18 @@ export default class GameScene extends Phaser.Scene {
         this.music.destroy();
         this.music = null;
       }
+      // Custom scene-event / scale listeners survive a restart; drop them so
+      // RETRY doesn't stack another handler each run.
+      this.events.off('enemy-spawn');
+      this.scale.off('resize', this.layoutUI, this);
     });
 
     // --- Scoring + HUD ---------------------------------------------------
     this.isGameOver = false;
     this.superMode = false; // driven automatically by the music (see update)
-    // Furthest rightward progress, in world px, ever reached. Score never drops
-    // when you backtrack — only moving past your record counts.
-    this.maxDistance = 0;
+    // Seconds survived = summed frame deltas, so menu time and time spent in a
+    // hidden tab (game frozen) never count toward the score.
+    this.elapsed = 0;
     this.createHUD();
 
     // Re-anchor HUD + joystick zones whenever the canvas is resized (window
@@ -145,6 +167,59 @@ export default class GameScene extends Phaser.Scene {
     // Call once now so the initial layout matches the starting canvas size.
     this.scale.on('resize', this.layoutUI, this);
     this.layoutUI(this.scale.gameSize);
+  }
+
+  // Place the map's props (level.decor): dry bushes, the three bone piles and
+  // the supply pickups, plus an egg nest at each enemy spawn. All scenery
+  // except the pickups.
+  createDecor() {
+    const ts = this.level.tileSize;
+    const BONES = ['bones_skull', 'bones_ribs', 'bones_pile']; // in map order
+    let bones = 0;
+    this.pickups = this.physics.add.staticGroup();
+
+    for (const { kind, x, y } of this.level.decor) {
+      // Ground props: feet on the ground at the bottom of the cell, the sand
+      // mound in their last rows sunk into the crust.
+      const ground = y + ts / 2 + 4;
+      if (kind === 'bush') {
+        this.add.image(x, ground, 'bush').setOrigin(0.5, 1).setDepth(-1).setFlipX(Math.random() < 0.5);
+      } else if (kind === 'bones') {
+        this.add.image(x, ground, BONES[bones++ % BONES.length]).setOrigin(0.5, 1).setDepth(-1);
+      } else if (kind === 'pickup') {
+        const pickup = this.pickups.create(x, y, 'pickup');
+        // Visual bob only; the static body stays put at the cell center.
+        this.tweens.add({ targets: pickup, y: y - 6, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: Phaser.Math.Between(0, 900) });
+      }
+    }
+
+    this.physics.add.overlap(this.player, this.pickups, (player, pickup) => this.collectPickup(pickup));
+
+    // Egg nests sit on the spawn points; the matching nest wobbles whenever a
+    // bug comes out of it (EnemyManager emits 'enemy-spawn' with the index).
+    this.nests = this.level.spawns.map(({ x, y }) =>
+      this.add.image(x, y + ts / 2 + 4, 'eggs').setOrigin(0.5, 1).setDepth(-1)
+    );
+    this.events.on('enemy-spawn', (i) => {
+      const nest = this.nests[i];
+      this.tweens.killTweensOf(nest);
+      nest.setScale(1);
+      this.tweens.add({ targets: nest, scaleX: 1.12, scaleY: 0.88, duration: 90, yoyo: true, repeat: 1 });
+    });
+  }
+
+  // Bank a pickup's points, hide it, and bring it back after respawnMs.
+  collectPickup(pickup) {
+    pickup.disableBody(true, true);
+    this.pickupBonus += CONFIG.pickups.points;
+
+    const pop = this.add
+      .text(pickup.x, pickup.y, `+${CONFIG.pickups.points}`, { fontFamily: 'monospace', fontSize: '22px', color: '#fde047', fontStyle: 'bold' })
+      .setOrigin(0.5)
+      .setDepth(20);
+    this.tweens.add({ targets: pop, y: pickup.y - 50, alpha: 0, duration: 700, onComplete: () => pop.destroy() });
+
+    this.time.delayedCall(CONFIG.pickups.respawnMs, () => pickup.enableBody(false, 0, 0, true, true));
   }
 
   // Re-position the size-dependent UI after the canvas dimensions change.
@@ -156,6 +231,7 @@ export default class GameScene extends Phaser.Scene {
     this.scoreText.x = gameSize.width - 24;
     this.superBtn.x = gameSize.width - 24;
     const halfW = gameSize.width / 2;
+    this.backdrop.resize(gameSize.width);
 
     this.leftStick.setZone({
       x: 0,
@@ -239,12 +315,14 @@ export default class GameScene extends Phaser.Scene {
     return this.superWindows.some((w) => seconds >= w.start && seconds <= w.end);
   }
 
-  // Current score = distance progress + kill bonus.
+  // Current score = seconds survived + kill bonus.
   computeScore() {
-    const distScore = Math.floor(
-      this.maxDistance / CONFIG.scoring.distanceDivisor
+    const seconds = Math.floor(this.elapsed / 1000);
+    return (
+      seconds * CONFIG.scoring.pointsPerSecond +
+      this.kills * CONFIG.scoring.killPoints +
+      this.pickupBonus
     );
-    return distScore + this.kills * CONFIG.scoring.killPoints;
   }
 
   // Redraw the health bar and refresh the score text.
@@ -277,7 +355,9 @@ export default class GameScene extends Phaser.Scene {
     this.scoreText.setText(`SCORE ${this.computeScore()}`);
   }
 
-  update(time) {
+  update(time, delta) {
+    this.elapsed += delta;
+
     // 1. Read inputs. Touch wins when a thumb is on the stick; otherwise fall
     //    back to keyboard/mouse so the game is playable on a laptop too.
     const leftStick = this.leftStick.vector.isActive
@@ -292,27 +372,23 @@ export default class GameScene extends Phaser.Scene {
     this.player.update(time, leftStick, rightStick);
     this.superFx.update(time);
 
-    // 3. Extend/recycle terrain ahead of and behind the camera.
-    this.terrain.update(this.cameras.main.scrollX);
+    // 3. Spawn/steer/recycle enemies.
+    this.enemies.update(time, this.player);
 
-    // 4. Spawn/steer/recycle enemies.
-    this.enemies.update(time, this.player, this.cameras.main.scrollX);
-
-    // 5. Recycle spent bullets.
+    // 4. Recycle spent bullets; scroll the parallax backdrop.
     this.bulletPool.update(this.cameras.main.scrollX);
+    this.backdrop.update(this.cameras.main);
 
-    // 6. Drive super mode from the music's playback position. music.seek is
+    // 5. Drive super mode from the music's playback position. music.seek is
     //    0 until the browser unlocks audio on first gesture, so super mode
     //    simply stays off until the track is actually playing.
     this.setSuperMode(this.isInSuperWindow(this.music.seek));
 
-    // 7. Update score (furthest rightward progress) and the HUD.
-    const progress = this.player.x - CONFIG.player.startX;
-    if (progress > this.maxDistance) this.maxDistance = progress;
+    // 6. Update score and the HUD.
     this.updateHUD();
 
-    // 8. Lose condition: fell into a pit (below the world).
-    if (this.player.y > this.terrain.worldBottom) {
+    // 7. Lose condition: fell into acid.
+    if (this.level.isInAcid(this.player)) {
       this.endGame();
     }
   }

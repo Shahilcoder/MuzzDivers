@@ -40,6 +40,30 @@ export const PALETTE = {
   e: '#ff5a1f', // eye glow
   E: '#ffe14a', // eye core
   t: '#d9c79a', // mandible / leg tips
+  // Egg nest
+  i: '#f4f1ff', // shell lit
+  I: '#c9c2e3', // shell
+  j: '#8a80b0', // shell shade
+  J: '#6a5a9c', // mottling
+  z: '#2a1f45', // shell outline
+  // Sand mound under props (matches the tile crust)
+  s: '#e0b27a',
+  S: '#b98a55',
+  // Dry bush
+  T: '#4a3220', // twig
+  K: '#7d5a38', // twig highlight
+  O: '#b08a4a', // dead leaf
+  // Bones
+  Z: '#e8dcc0', // bone
+  H: '#b9a888', // bone shade
+  D: '#7d6d55', // bone outline
+  Q: '#3e3326', // eye socket
+  // Supply jerrycan
+  M: '#2a1a14', // outline / handle
+  R: '#b8402c', // body
+  r: '#7e2a1c', // shade / embossing
+  P: '#e0705a', // highlight
+  C: '#d8d0c0', // cap
   // Bullet
   b: '#fff3a0',
   B: '#ffb52e',
@@ -574,6 +598,109 @@ export const BUG_WALK = [
     '..t..t............t....t..'
   ],
   ];
+
+// --- Level decor (PIXEL px per art pixel) ---------------------------------
+// Egg nest sits on each enemy spawn; bushes and the three bone props stand on
+// the ground; PICKUP is the supply jerrycan. Ground props are bottom-anchored
+// with a sand mound in the last rows.
+export const EGG_NEST = [
+  '..................................',
+  '...............zzzz...............',
+  '..............ziiiiz..............',
+  '.............ziiiiiiz.............',
+  '............ziiiiiiIIz............',
+  '...........ziiiiiiIIIIz...........',
+  '.......zzzzziiiiiIIIIIz...........',
+  '......ziiiziiWiiIIIJIjjzzzz.......',
+  '.....ziiiiziiiiIIIIIjjjziiizz.....',
+  '....ziiiiiziiiJIIIIjjjjziiiIIz....',
+  '...ziiWiiziiiIIIIIjjjjjjziIIIz....',
+  '...ziiiiIziiIIIIIjjjjjjjzIIIIjz...',
+  '..ziiJiIIziIIIIIIjjjjjjjzIIIjjz...',
+  '..ziiIIIIzIIIIIIjjjjjjjJzIIJjjjz..',
+  '..ziIIIIIzIIIJIjjjjjJjJJzIjjjjjz..',
+  '..zIIIIIjzIIIIjjjjjjjJJJzjjjjjjz..',
+  '..zIIIJjjjzIIjjjjjjjJJJzjjjjjjJz..',
+  '..zIIIjjjjzIjjjjJjjJJJJzjjjjjJJz..',
+  '...zIjjjjjJzjjjjjjJJJJzjjjjjJJz...',
+  '...zjjjjjjJzjjjjjJJJJJzjjjjJJJz...',
+  '....zssssssssssssssssssssssssz....',
+  'sssSSSsSSSSsSSSSsSSSSsSSSSsSSSSsss',
+  'SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS',
+  '.....SSSSSSSSSSSSSSSSSSSSSSSS.....',
+];
+
+export const BUSH = [
+  '.......K....T.....',
+  '..T....T...T...K..',
+  '...T...T..T...T...',
+  'O...T..K.T...T..O.',
+  '.T...T.TT...K...T.',
+  '..K...TTT..T...T..',
+  '...TT..TT.T..TT...',
+  '.....TT.TTT.T.....',
+  '.......TTT........',
+  '.....sSSSSSSs.....',
+];
+
+export const BONES_SKULL = [
+  'DD..................DD',
+  'ZHD................DHZ',
+  '.ZHD..............DHZ.',
+  '..ZHDDDDZZZZZZDDDDHZ..',
+  '...DDZZZZZZZZZZZZDD...',
+  '....DZQQQZZZZQQQZD....',
+  '....DZQQQZZZZQQQZD....',
+  '.....DZZZZHHZZZZD.....',
+  '......DZZZZZZZZD......',
+  '.......DZZHHZZD.......',
+  '.......DZQZZQZD.......',
+  '........DDZZDD........',
+  '....sSSSSSSSSSSSSs....',
+];
+
+export const BONES_RIBS = [
+  '....DDDDDDDDDDDDDD....',
+  '..DDZZZZZZZZZZZZZZDD..',
+  '.DZHDDZDDZDDZDDZDHZD..',
+  '.DZD.DZD.DZD.DZD.DZD..',
+  'DZD..DZD.DZD.DZD..DZD.',
+  'DZD..DZD.DZD.DZD..DZD.',
+  'DHD..DHD.DHD.DHD..DHD.',
+  'sSSssSSSsSSSsSSSssSSSs',
+  '.SSSSSSSSSSSSSSSSSSSS.',
+];
+
+export const BONES_PILE = [
+  '...DDDDD..............',
+  '..DZZZZZD.............',
+  '.DZZZZZZHD............',
+  '.DZQQZQQHD............',
+  '.DZQQZQQHD.....DD...DD',
+  '..DZZQZZD.....DZZD.DZZ',
+  '..DZHZHZD......DDZDZDD',
+  '...DDDDD.........DZD..',
+  '..DD.......DD...DZDZD.',
+  '.DZZDDDDDDDZZD.DZZDDZZ',
+  '.DZZHHHHHHHZZD..DD..DD',
+  '..DD.......DD.........',
+  'sSSSSSSSSSSSSSSSSSSSSs',
+];
+
+export const PICKUP = [
+  '.MMMMM..MM.',
+  '.M...M.MCCM',
+  'MMMMMMMMMMM',
+  'MPRRRRRRRrM',
+  'MPRrRRRrRrM',
+  'MPRRrRrRRrM',
+  'MPRRRrRRRrM',
+  'MPRRrRrRRrM',
+  'MPRrRRRrRrM',
+  'MPRRRRRRRrM',
+  'MRRRRRRRRrM',
+  'MMMMMMMMMMM',
+];
 
 // --- Bullet tracer (points right; rotated to the shot angle) ----------------
 export const BULLET = ['..BBbb', 'BBbbbb'];

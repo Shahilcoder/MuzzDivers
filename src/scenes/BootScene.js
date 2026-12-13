@@ -3,7 +3,8 @@
 // needs, then hand off to TrackSelectScene (which picks the music, then starts
 // GameScene).
 //
-// Characters are pixel art (data in src/assets/sprites.js); terrain, glow and
+// Characters are pixel art (data in src/assets/sprites.js); the world (tiles,
+// backdrop) is painted in src/assets/terrainArt.js; glow and
 // joystick are simple shapes drawn with the Graphics API. Nothing else in the
 // codebase references raw art, so this is the ONE place art gets swapped.
 // =============================================================================
@@ -14,6 +15,7 @@ import { CONFIG } from '../config.js';
 // builds. A bare path would only resolve for files placed in public/.
 import musicUrl from '../assets/audio/PROVANT_Fatestrange_Fake.mp3';
 import * as SPR from '../assets/sprites.js';
+import { createTileset, createBackdrop } from '../assets/terrainArt.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() {
@@ -55,6 +57,10 @@ export default class BootScene extends Phaser.Scene {
     gen('casing', SPR.CASING, SPR.TROOPER_PIXEL);
     SPR.BUG_WALK.forEach((f, i) => gen(i === 0 ? 'enemy' : `enemy_walk${i}`, f));
     gen('bullet', SPR.BULLET);
+    gen('eggs', SPR.EGG_NEST);
+    for (const key of ['BUSH', 'BONES_SKULL', 'BONES_RIBS', 'BONES_PILE', 'PICKUP']) {
+      gen(key.toLowerCase(), SPR[key]);
+    }
 
     const keys = (prefix) =>
       Object.keys(SPR.PLAYER_FRAMES)
@@ -82,14 +88,8 @@ export default class BootScene extends Phaser.Scene {
   createPlaceholderTextures() {
     const g = this.make.graphics({ x: 0, y: 0, add: false });
 
-    // Ground tile — a dark slab with a lighter top edge (reads as grass/dirt).
-    const ts = CONFIG.terrain.tileSize;
-    g.fillStyle(0x3f3f5e, 1);
-    g.fillRect(0, 0, ts, ts);
-    g.fillStyle(0x6d6d9c, 1);
-    g.fillRect(0, 0, ts, 8); // top highlight strip
-    g.generateTexture('ground', ts, ts);
-    g.clear();
+    createTileset(this);
+    createBackdrop(this);
 
     // Super-mode aura — a soft radial glow that fades to transparent at the
     // edge. Graphics can't draw a true radial gradient, so this one texture is
