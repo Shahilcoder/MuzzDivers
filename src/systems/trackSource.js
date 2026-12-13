@@ -20,23 +20,36 @@
 // =============================================================================
 
 import { CONFIG } from '../config.js';
+// Imported as URLs so Vite bundles + fingerprints them for production builds.
+import provantUrl from '../assets/audio/PROVANT_Fatestrange_Fake.mp3';
+import inertiaUrl from '../assets/audio/INERTIA_to_be_hero_X.mp3';
+import levelUrl from '../assets/audio/LEveL_solo_leveling.mp3';
+
+// Built-in track id (CONFIG.music.builtIn) -> bundled audio URL.
+export const BUILT_IN_AUDIO = {
+  default: provantUrl,
+  'builtin-inertia': inertiaUrl,
+  'builtin-level': levelUrl,
+};
 
 // Audio-cache key for a stored track. Namespaced so it can never collide with
-// CONFIG.music.key ('music') or a generated texture key.
+// a built-in track's key or a generated texture key.
 export function audioKeyFor(id) {
   return `track:${id}`;
 }
 
-// The bundled track. Its windows are the hardcoded CONFIG.music.superWindows —
-// that constant did not become dead, it became *this track's data*.
+// A bundled track (CONFIG.music.builtIn), or null if `id` isn't one. Built-ins
+// carry isDefault: true — their windows are hardcoded, so never editable.
+export function builtInTrackDescriptor(id) {
+  const t = CONFIG.music.builtIn.find((b) => b.id === id);
+  return t
+    ? { id: t.id, key: t.key, name: t.name, superWindows: t.superWindows, isDefault: true }
+    : null;
+}
+
+// The fallback track when nothing is selected.
 export function defaultTrackDescriptor() {
-  return {
-    id: CONFIG.tracks.defaultId,
-    key: CONFIG.music.key,
-    name: 'PROVANT — Fatestrange Fake',
-    superWindows: CONFIG.music.superWindows,
-    isDefault: true,
-  };
+  return builtInTrackDescriptor(CONFIG.tracks.defaultId);
 }
 
 // A track the player uploaded, as stored by TrackStore.
@@ -50,71 +63,65 @@ export function customTrackDescriptor(record) {
   };
 }
 
-// Every custom key we have decoded into the audio cache this session. A decoded
+// Every key we have decoded into the audio cache this session, other than the
+// default track (BootScene preloads that one and it stays). A decoded
 // AudioBuffer for a 4-minute song is tens of MB uncompressed, so a library of
-// them must not accumulate — see releaseCustomAudio().
-const loadedCustomKeys = new Set();
+// them must not accumulate — see releaseTrackAudio().
+const releasableKeys = new Set();
 
-// Drop decoded audio for every custom track EXCEPT `keepKey`. Called just
+// Drop decoded audio for every releasable track EXCEPT `keepKey`. Called just
 // before loading a different track, which is the only moment at which nothing
 // is playing the old one.
-export function releaseCustomAudio(scene, keepKey = null) {
-  for (const key of [...loadedCustomKeys]) {
+export function releaseTrackAudio(scene, keepKey = null) {
+  for (const key of [...releasableKeys]) {
     if (key === keepKey) continue;
     scene.sound.removeByKey(key); // kill Sound instances first...
     scene.cache.audio.remove(key); // ...then free the decoded buffer
-    loadedCustomKeys.delete(key);
+    releasableKeys.delete(key);
   }
 }
 
 // Make `record`'s audio playable and hand back its descriptor.
 //
-// Pass `null` (or a default-id record) for the bundled track: BootScene already
-// loaded it, so that path resolves immediately.
+// Pass `null` (the default track), `{ id }` of a built-in, or a stored record.
+// Only the default track is preloaded (BootScene); the other built-ins load
+// from their bundled URL on first use, and custom tracks from a blob URL.
 //
-// Custom tracks go through a blob URL + this.load.audio, NOT
-// sound.decodeAudio() — the latter only exists on WebAudioSoundManager and
-// would throw under Phaser's HTML5 audio fallback. "Fetching" a blob URL is a
-// local memory read, so this is fast despite looking like a network load.
+// Both go through this.load.audio, NOT sound.decodeAudio() — the latter only
+// exists on WebAudioSoundManager and would throw under Phaser's HTML5 audio
+// fallback. "Fetching" a blob URL is a local memory read, so it's fast.
 export function ensureTrackAudio(scene, record) {
-  if (!record || record.id === CONFIG.tracks.defaultId) {
-    releaseCustomAudio(scene);
-    return Promise.resolve(defaultTrackDescriptor());
-  }
+  const builtIn = record ? builtInTrackDescriptor(record.id) : defaultTrackDescriptor();
+  const descriptor = builtIn ?? customTrackDescriptor(record);
+  const { key } = descriptor;
 
-  const key = audioKeyFor(record.id);
-
-  if (scene.cache.audio.exists(key)) {
-    releaseCustomAudio(scene, key);
-    return Promise.resolve(customTrackDescriptor(record));
-  }
-
-  releaseCustomAudio(scene, key);
+  releaseTrackAudio(scene, key);
+  if (scene.cache.audio.exists(key)) return Promise.resolve(descriptor);
 
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(record.blob);
+    const blobUrl = builtIn ? null : URL.createObjectURL(record.blob);
 
     // Revoke on either outcome — a leaked blob URL pins the whole file in
     // memory for the lifetime of the document.
     const cleanup = () => {
-      URL.revokeObjectURL(url);
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
       scene.load.off('loaderror', onError);
     };
 
     const onError = (file) => {
       if (file?.key !== key) return;
       cleanup();
-      reject(new Error(`Could not decode "${record.name}".`));
+      reject(new Error(`Could not decode "${descriptor.name}".`));
     };
 
     scene.load.once(`filecomplete-audio-${key}`, () => {
       cleanup();
-      loadedCustomKeys.add(key);
-      resolve(customTrackDescriptor(record));
+      if (descriptor.id !== CONFIG.tracks.defaultId) releasableKeys.add(key);
+      resolve(descriptor);
     });
     scene.load.on('loaderror', onError);
 
-    scene.load.audio(key, url);
+    scene.load.audio(key, blobUrl ?? BUILT_IN_AUDIO[descriptor.id]);
     scene.load.start();
   });
 }

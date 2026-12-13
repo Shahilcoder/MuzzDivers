@@ -102,12 +102,3 @@ export async function decodeToPeaks(scene, arrayBuffer) {
     peaks: computePeaks(audioBuffer, CONFIG.tracks.peakBuckets),
   };
 }
-
-// The bundled track is decoded by BootScene's loader, not by us, so its peaks
-// aren't cached in IndexedDB. This pulls duration straight out of the Phaser
-// audio cache — an AudioBuffer under WebAudio, an <audio> element under the
-// HTML5 fallback. Returns 0 if neither is available yet.
-export function durationFromCache(scene, key) {
-  const entry = scene.cache.audio.get(key);
-  return entry?.duration || 0;
-}

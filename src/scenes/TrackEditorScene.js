@@ -19,7 +19,7 @@ import { CONFIG } from '../config.js';
 import UiButton from '../systems/UiButton.js';
 import WaveformView from '../systems/WaveformView.js';
 import { trackStore } from '../systems/TrackStore.js';
-import { ensureTrackAudio } from '../systems/trackSource.js';
+import { builtInTrackDescriptor, ensureTrackAudio } from '../systems/trackSource.js';
 import {
   formatTime,
   isInAnyWindow,
@@ -288,9 +288,9 @@ export default class TrackEditorScene extends Phaser.Scene {
   // `this.load` on every scene, which shadows a method named `load` —
   // calling it throws and kills scene creation.
   async loadTrack() {
-    // The bundled track has no EDIT button, but guard anyway: its windows are
-    // hardcoded in CONFIG and it has no stored record to write back to.
-    if (!this.trackId || this.trackId === CONFIG.tracks.defaultId) {
+    // Bundled tracks have no EDIT button, but guard anyway: their windows are
+    // hardcoded in CONFIG and they have no stored record to write back to.
+    if (!this.trackId || builtInTrackDescriptor(this.trackId)) {
       this.scene.start('TrackSelectScene');
       return;
     }

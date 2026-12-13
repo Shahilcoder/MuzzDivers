@@ -17,8 +17,8 @@ import Phaser from 'phaser';
 import { CONFIG } from '../config.js';
 import UiButton from '../systems/UiButton.js';
 import { trackStore } from '../systems/TrackStore.js';
-import { decodeToPeaks, durationFromCache } from '../systems/AudioPeaks.js';
-import { defaultTrackDescriptor, ensureTrackAudio } from '../systems/trackSource.js';
+import { decodeToPeaks } from '../systems/AudioPeaks.js';
+import { ensureTrackAudio } from '../systems/trackSource.js';
 import { formatDuration } from '../systems/SuperWindows.js';
 
 // Monospace, so a character count is a reliable width.
@@ -240,6 +240,10 @@ export default class TrackSelectScene extends Phaser.Scene {
     if (!this.alive) return;
 
     this.records = records;
+    // Open on the page holding the selected track — built-ins fill page 1, so
+    // a selected upload would otherwise start off-screen.
+    const selectedIndex = this.entries().findIndex((e) => e.id === trackStore.getSelectedId());
+    this.page = Math.max(0, Math.floor(selectedIndex / CONFIG.tracks.listPageSize));
 
     if (trackStore.available === false) {
       this.setStatus(
@@ -251,19 +255,19 @@ export default class TrackSelectScene extends Phaser.Scene {
     this.renderList();
   }
 
-  // The bundled track and the uploaded ones, as one uniform list so paging has
-  // nothing to special-case. `record` is null for the default entry, which is
-  // exactly what ensureTrackAudio() expects.
+  // The bundled tracks and the uploaded ones, as one uniform list so paging has
+  // nothing to special-case. Built-ins get a bare `{ id }` record, which is
+  // exactly what ensureTrackAudio() expects for them.
   entries() {
     return [
-      {
-        id: CONFIG.tracks.defaultId,
-        name: defaultTrackDescriptor().name,
-        duration: durationFromCache(this, CONFIG.music.key),
-        windowCount: CONFIG.music.superWindows.length,
+      ...CONFIG.music.builtIn.map((t) => ({
+        id: t.id,
+        name: t.name,
+        duration: t.duration,
+        windowCount: t.superWindows.length,
         isDefault: true,
-        record: null,
-      },
+        record: { id: t.id },
+      })),
       ...this.records.map((r) => ({
         id: r.id,
         name: r.name,
@@ -502,9 +506,10 @@ export default class TrackSelectScene extends Phaser.Scene {
     }
 
     this.setStatus(`Deleted "${entry.name}".`, '#94a3b8');
+    const page = this.page; // refresh() jumps to the selected track; stay put
     await this.refresh();
     if (!this.alive) return;
-    this.setPage(Math.min(this.page, this.pageCount - 1));
+    this.setPage(page); // clamps if this page no longer exists
   }
 
   async handleFile(file) {
