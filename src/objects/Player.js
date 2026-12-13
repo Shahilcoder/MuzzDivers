@@ -159,9 +159,11 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       .setTexture(FIRE_STAGE_TEX[stage])
       .setPosition(shoulder.x - Math.cos(angle) * kick, shoulder.y - Math.sin(angle) * kick)
       .setRotation(angle)
-      .setFlipY(Math.cos(angle) < 0) // keep the gun upright when aiming left
       .setAlpha(this.alpha)
-      .setScale(this.scaleX, this.scaleY);
+      // Keep the gun upright when aiming left by mirroring it vertically.
+      // Negative scale mirrors around the origin (the shoulder); setFlipY
+      // would mirror around the texture's center and lift the gun into the face.
+      .setScale(this.scaleX, Math.cos(angle) < 0 ? -this.scaleY : this.scaleY);
 
     // Mirror the super-mode tint pulse onto the gun.
     if (this.isTinted) this.gun.setTint(this.tintTopLeft);

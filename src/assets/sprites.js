@@ -393,6 +393,8 @@ export const PLAYER_FRAMES = {
     '...........kkkkk...kkkkk........',
   ],
   player_jump: [
+    '................kkkkkk..........',
+    '...............kwwhhhhk.........',
     '..............kwhhhhhhhk........',
     '.............khhyhmmmmmhk.......',
     '.............khmmmkkkkkkk.......',
@@ -423,10 +425,9 @@ export const PLAYER_FRAMES = {
     '................................',
     '................................',
     '................................',
-    '................................',
-    '................................',
   ],
   player_fall: [
+    '................kkkkkk..........',
     '...............kwwhhhhk.........',
     '..............kwhhhhhhhk........',
     '.............khhyhmmmmmhk.......',
@@ -458,12 +459,11 @@ export const PLAYER_FRAMES = {
     '..........kkkkk...kmmmmhk.......',
     '..................kqqqqqk.......',
     '...................kkkkk........',
-    '................................',
   ],
 };
 
 // Upper-body offset per frame (art px, + = down), so the gun arm rides the bob.
-export const PLAYER_BOB = {"player":0,"player_idle1":1,"player_run0":1,"player_run1":0,"player_run2":0,"player_run3":0,"player_run4":1,"player_run5":0,"player_run6":0,"player_run7":0,"player_jump":-2,"player_fall":-1};
+export const PLAYER_BOB = {"player":0,"player_idle1":1,"player_run0":1,"player_run1":0,"player_run2":0,"player_run3":0,"player_run4":1,"player_run5":0,"player_run6":0,"player_run7":0,"player_jump":0,"player_fall":0};
 export const PLAYER_LEAN = {"player":0,"player_idle1":0,"player_run0":1,"player_run1":1,"player_run2":1,"player_run3":1,"player_run4":1,"player_run5":1,"player_run6":1,"player_run7":1,"player_jump":0,"player_fall":0};
 
 export const GUN_FRAMES = {
