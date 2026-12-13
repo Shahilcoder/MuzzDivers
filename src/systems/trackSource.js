@@ -22,21 +22,23 @@
 import { CONFIG } from '../config.js';
 
 // Audio-cache key for a stored track. Namespaced so it can never collide with
-// CONFIG.music.key ('music') or a generated texture key.
+// a built-in track's key or a generated texture key.
 export function audioKeyFor(id) {
   return `track:${id}`;
 }
 
-// The bundled track. Its windows are the hardcoded CONFIG.music.superWindows —
-// that constant did not become dead, it became *this track's data*.
+// A bundled track (CONFIG.music.builtIn), or null if `id` isn't one. Built-ins
+// carry isDefault: true — their windows are hardcoded, so never editable.
+export function builtInTrackDescriptor(id) {
+  const t = CONFIG.music.builtIn.find((b) => b.id === id);
+  return t
+    ? { id: t.id, key: t.key, name: t.name, superWindows: t.superWindows, isDefault: true }
+    : null;
+}
+
+// The fallback track when nothing is selected.
 export function defaultTrackDescriptor() {
-  return {
-    id: CONFIG.tracks.defaultId,
-    key: CONFIG.music.key,
-    name: 'PROVANT — Fatestrange Fake',
-    superWindows: CONFIG.music.superWindows,
-    isDefault: true,
-  };
+  return builtInTrackDescriptor(CONFIG.tracks.defaultId);
 }
 
 // A track the player uploaded, as stored by TrackStore.
@@ -69,17 +71,18 @@ export function releaseCustomAudio(scene, keepKey = null) {
 
 // Make `record`'s audio playable and hand back its descriptor.
 //
-// Pass `null` (or a default-id record) for the bundled track: BootScene already
-// loaded it, so that path resolves immediately.
+// Pass `null` (the default track) or `{ id }` of a built-in: BootScene already
+// loaded those, so that path resolves immediately.
 //
 // Custom tracks go through a blob URL + this.load.audio, NOT
 // sound.decodeAudio() — the latter only exists on WebAudioSoundManager and
 // would throw under Phaser's HTML5 audio fallback. "Fetching" a blob URL is a
 // local memory read, so this is fast despite looking like a network load.
 export function ensureTrackAudio(scene, record) {
-  if (!record || record.id === CONFIG.tracks.defaultId) {
+  const builtIn = record ? builtInTrackDescriptor(record.id) : defaultTrackDescriptor();
+  if (builtIn) {
     releaseCustomAudio(scene);
-    return Promise.resolve(defaultTrackDescriptor());
+    return Promise.resolve(builtIn);
   }
 
   const key = audioKeyFor(record.id);

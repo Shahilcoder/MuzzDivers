@@ -18,7 +18,7 @@ import { CONFIG } from '../config.js';
 import UiButton from '../systems/UiButton.js';
 import { trackStore } from '../systems/TrackStore.js';
 import { decodeToPeaks, durationFromCache } from '../systems/AudioPeaks.js';
-import { defaultTrackDescriptor, ensureTrackAudio } from '../systems/trackSource.js';
+import { ensureTrackAudio } from '../systems/trackSource.js';
 import { formatDuration } from '../systems/SuperWindows.js';
 
 // Monospace, so a character count is a reliable width.
@@ -251,19 +251,19 @@ export default class TrackSelectScene extends Phaser.Scene {
     this.renderList();
   }
 
-  // The bundled track and the uploaded ones, as one uniform list so paging has
-  // nothing to special-case. `record` is null for the default entry, which is
-  // exactly what ensureTrackAudio() expects.
+  // The bundled tracks and the uploaded ones, as one uniform list so paging has
+  // nothing to special-case. Built-ins get a bare `{ id }` record, which is
+  // exactly what ensureTrackAudio() expects for them.
   entries() {
     return [
-      {
-        id: CONFIG.tracks.defaultId,
-        name: defaultTrackDescriptor().name,
-        duration: durationFromCache(this, CONFIG.music.key),
-        windowCount: CONFIG.music.superWindows.length,
+      ...CONFIG.music.builtIn.map((t) => ({
+        id: t.id,
+        name: t.name,
+        duration: durationFromCache(this, t.key),
+        windowCount: t.superWindows.length,
         isDefault: true,
-        record: null,
-      },
+        record: { id: t.id },
+      })),
       ...this.records.map((r) => ({
         id: r.id,
         name: r.name,

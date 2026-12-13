@@ -81,14 +81,46 @@ export const CONFIG = {
   // --- Music (the track + when it drives super mode) ------------------------
   // superMode above is "how strong"; this block owns "which track + when".
   music: {
-    key: 'music',
     loop: true,
     volume: 0.6,
-    // Playback-time windows (seconds) where super mode is active.
-    // 00:38–01:17 and 02:08–02:46 of the current track.
-    superWindows: [
-      { start: 38, end: 77 },
-      { start: 128, end: 166 },
+    // Bundled tracks, in picker order. The first one's id must equal
+    // tracks.defaultId — it's the fallback when nothing is selected.
+    // superWindows: playback-time windows (seconds) where super mode is active.
+    // Audio URLs live in BootScene (keyed by id), since config is plain data.
+    builtIn: [
+      {
+        id: 'default',
+        key: 'music',
+        name: 'PROVANT — Fatestrange Fake',
+        // 00:38–01:17, 02:08–02:46
+        superWindows: [
+          { start: 38, end: 77 },
+          { start: 128, end: 166 },
+        ],
+      },
+      {
+        id: 'builtin-inertia',
+        key: 'music-inertia',
+        name: 'INERTIA — to be hero X',
+        // 00:45–01:16, 01:56–02:27, 02:43–03:16
+        superWindows: [
+          { start: 45, end: 76 },
+          { start: 116, end: 147 },
+          { start: 163, end: 196 },
+        ],
+      },
+      {
+        id: 'builtin-level',
+        key: 'music-level',
+        name: 'LEveL — Solo Leveling',
+        // File is pre-trimmed (original 0:11–3:12), so these are the original
+        // 00:41–01:16, 01:42–02:17, 02:35–03:11 shifted back 11s.
+        superWindows: [
+          { start: 30, end: 65 },
+          { start: 91, end: 126 },
+          { start: 144, end: 180 },
+        ],
+      },
     ],
   },
 
