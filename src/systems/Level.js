@@ -130,8 +130,10 @@ export default class Level {
     return [1, 2].some((k) => this.tileAt(x, feetY - k * ts + 1) === TILE.LEDGE);
   }
 
+  // Also true at the world floor: acid doesn't collide, so a fast fall can
+  // land a body on the bounds below the pit, where there's no tile at all.
   isInAcid(sprite) {
-    return isAcid(this.tileAt(sprite.x, sprite.body.bottom));
+    return sprite.body.bottom >= this.height || isAcid(this.tileAt(sprite.x, sprite.body.bottom));
   }
 
   // Collider processCallback shared by the player and enemies. Arrow fn so it

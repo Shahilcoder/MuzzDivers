@@ -148,12 +148,18 @@ export default class GameScene extends Phaser.Scene {
         this.music.destroy();
         this.music = null;
       }
+      // Custom scene-event / scale listeners survive a restart; drop them so
+      // RETRY doesn't stack another handler each run.
+      this.events.off('enemy-spawn');
+      this.scale.off('resize', this.layoutUI, this);
     });
 
     // --- Scoring + HUD ---------------------------------------------------
     this.isGameOver = false;
     this.superMode = false; // driven automatically by the music (see update)
-    this.startTime = this.time.now; // score counts seconds survived from here
+    // Seconds survived = summed frame deltas, so menu time and time spent in a
+    // hidden tab (game frozen) never count toward the score.
+    this.elapsed = 0;
     this.createHUD();
 
     // Re-anchor HUD + joystick zones whenever the canvas is resized (window
@@ -311,7 +317,7 @@ export default class GameScene extends Phaser.Scene {
 
   // Current score = seconds survived + kill bonus.
   computeScore() {
-    const seconds = Math.floor((this.time.now - this.startTime) / 1000);
+    const seconds = Math.floor(this.elapsed / 1000);
     return (
       seconds * CONFIG.scoring.pointsPerSecond +
       this.kills * CONFIG.scoring.killPoints +
@@ -349,7 +355,9 @@ export default class GameScene extends Phaser.Scene {
     this.scoreText.setText(`SCORE ${this.computeScore()}`);
   }
 
-  update(time) {
+  update(time, delta) {
+    this.elapsed += delta;
+
     // 1. Read inputs. Touch wins when a thumb is on the stick; otherwise fall
     //    back to keyboard/mouse so the game is playable on a laptop too.
     const leftStick = this.leftStick.vector.isActive
