@@ -155,18 +155,10 @@ export default class SuperModeEffects {
     const scaleX = 1 + s;
     const scaleY = 1 - s;
 
-    p.setScale(scaleX, scaleY);
-
-    // Squash/stretch is PURELY cosmetic — but Arcade bodies scale with their
-    // sprite (body.height = sourceHeight * scaleY), so without this the
-    // collision box would grow through the ground on un-squash and Arcade would
-    // wedge the player into it. Counter the scale on the body's source size and
-    // re-center the offset so the collision box stays a constant SIZE x SIZE
-    // box centered on the player, no matter how the sprite deforms.
-    const S = CONFIG.player.size;
-    const half = S / 2;
-    p.body.setSize(S / scaleX, S / scaleY, false);
-    p.body.setOffset(half * (1 - 1 / scaleX), half * (1 - 1 / scaleY));
+    // Squash/stretch is PURELY cosmetic. setDeform pivots it at the feet (no
+    // hovering) and cancels it on the Arcade body, which would otherwise grow
+    // through the ground on un-squash and wedge the player.
+    p.setDeform(scaleX, scaleY);
   }
 
   maybeSpawnTrail(time) {
@@ -188,9 +180,11 @@ export default class SuperModeEffects {
     if (!ghost) return; // pool exhausted this instant — skip
 
     const p = this.player;
+    ghost.setTexture(p.texture.key); // current run/jump frame, not just idle
     ghost.setPosition(p.x, p.y);
     ghost.setRotation(p.rotation);
     ghost.setScale(p.scaleX, p.scaleY); // copy current squash/stretch
+    ghost.setDisplayOrigin(p.displayOriginX, p.displayOriginY); // ...and its feet pivot
     ghost.setFlipX(p.flipX);
     ghost.setActive(true).setVisible(true);
     ghost.setAlpha(fx.trailAlpha * this.intensity);
@@ -204,7 +198,7 @@ export default class SuperModeEffects {
   }
 
   // Called once intensity has fully reached 0: hide/stop everything and put
-  // the player back to a plain cyan square.
+  // the player back to its normal, untinted look.
   deactivateFully() {
     this.aura.setVisible(false);
     this.trail.forEach((g) => {
@@ -212,9 +206,7 @@ export default class SuperModeEffects {
       g.setActive(false).setVisible(false);
     });
     this.player.clearTint();
-    this.player.setScale(1);
-    // Restore the collision body to its plain, unscaled 48x48 (center=true
-    // resets the offset), undoing the per-frame compensation from applyDeform.
-    this.player.body.setSize(CONFIG.player.size, CONFIG.player.size, true);
+    // Undo applyDeform: plain unscaled sprite, origin and body again.
+    this.player.setDeform();
   }
 }
