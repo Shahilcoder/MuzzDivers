@@ -64,7 +64,7 @@ export const CONFIG = {
       auraAlpha: 0.6, // peak aura alpha (before intensity)
 
       // Squash & stretch — how far velocity can deform the sprite (0..1).
-      maxStretch: 0.25,
+      maxStretch: 0.08, // max ~8% shorter / wider: a hint of speed, not a squashed trooper
 
       // Tint pulse — player color breathes between these two cyans.
       tintFrom: 0x22d3ee, // base cyan (matches the player texture)

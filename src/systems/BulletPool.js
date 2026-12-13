@@ -26,6 +26,8 @@ export default class BulletPool {
       const bullet = this.group.create(0, 0, 'bullet');
       bullet.setActive(false).setVisible(false);
       bullet.body.setAllowGravity(false);
+      // Tracer art is long and thin; keep the hitbox a square, as before.
+      bullet.body.setSize(CONFIG.bullet.size, CONFIG.bullet.size);
     }
   }
 
@@ -37,6 +39,7 @@ export default class BulletPool {
 
     bullet.setActive(true).setVisible(true);
     bullet.setPosition(x, y);
+    bullet.setRotation(angle); // tracer points along its flight
     bullet.body.setAllowGravity(false);
     bullet.body.enable = true;
 

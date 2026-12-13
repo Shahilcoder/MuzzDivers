@@ -3,9 +3,9 @@
 // needs, then hand off to TrackSelectScene (which picks the music, then starts
 // GameScene).
 //
-// Right now all art is generated at runtime as simple colored shapes using
-// Phaser's Graphics API. Nothing else in the codebase references raw art — so
-// this is the ONE place you swap in real sprites later (see SWAP POINT below).
+// Characters are pixel art (data in src/assets/sprites.js); terrain, glow and
+// joystick are simple shapes drawn with the Graphics API. Nothing else in the
+// codebase references raw art, so this is the ONE place art gets swapped.
 // =============================================================================
 
 import Phaser from 'phaser';
@@ -13,6 +13,7 @@ import { CONFIG } from '../config.js';
 // Imported as a URL so Vite bundles + fingerprints the file for production
 // builds. A bare path would only resolve for files placed in public/.
 import musicUrl from '../assets/audio/PROVANT_Fatestrange_Fake.mp3';
+import * as SPR from '../assets/sprites.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() {
@@ -20,20 +21,10 @@ export default class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    // ---------------------------------------------------------------------
-    // SWAP POINT — replacing placeholder art with real sprites.
-    //
-    // When you have real images, delete createPlaceholderTextures() below and
-    // load files here instead, keeping the SAME texture keys:
-    //
-    //   this.load.image('player', 'assets/player.png');
-    //   this.load.image('enemy',  'assets/enemy.png');
-    //   this.load.image('bullet', 'assets/bullet.png');
-    //   this.load.image('ground', 'assets/ground.png');
-    //
-    // The joystick UI ('joyBase' / 'joyThumb') can stay generated. Because
-    // every system refers to textures only by these keys, no other file changes.
-    // ---------------------------------------------------------------------
+    // Character art is pixel data in src/assets/sprites.js, baked into
+    // textures in create(). Other systems refer to textures only by key
+    // ('player', 'enemy', 'bullet', ...), so swapping in PNGs later means
+    // this.load.image(key, url) here with the same keys.
 
     // Soundtrack — GameScene plays this on a loop and uses its playback
     // position to drive super mode (see CONFIG.music).
@@ -41,42 +32,55 @@ export default class BootScene extends Phaser.Scene {
   }
 
   create() {
+    this.createPixelSprites();
     this.createPlaceholderTextures();
     // Straight into the track picker rather than the game. The bundled track is
     // row 0 there, so "just play" is still one tap.
     this.scene.start('TrackSelectScene');
   }
 
-  // Build all placeholder textures as labeled colored shapes. Each call draws
+  // Bake every pixel-art frame into a texture, then register the animations.
+  // Animation frames may come from separate textures, so no sheet packing.
+  createPixelSprites() {
+    const gen = (key, data, pixelWidth = SPR.PIXEL) => {
+      this.textures.generate(key, { data, pixelWidth, palette: SPR.PALETTE });
+      // Nearest-neighbour so super mode's squash/stretch keeps pixels crisp.
+      this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+    };
+
+    // Trooper body frames + gun frames: keys come straight from sprites.js.
+    for (const [key, art] of Object.entries({ ...SPR.PLAYER_FRAMES, ...SPR.GUN_FRAMES })) {
+      gen(key, art, SPR.TROOPER_PIXEL);
+    }
+    gen('casing', SPR.CASING, SPR.TROOPER_PIXEL);
+    SPR.BUG_WALK.forEach((f, i) => gen(i === 0 ? 'enemy' : `enemy_walk${i}`, f));
+    gen('bullet', SPR.BULLET);
+
+    const keys = (prefix) =>
+      Object.keys(SPR.PLAYER_FRAMES)
+        .filter((k) => k.startsWith(prefix))
+        .map((key) => ({ key }));
+    this.anims.create({ key: 'player-run', frames: keys('player_run'), frameRate: 14, repeat: -1 });
+    // Slow breathing: base pose, chest settles, back.
+    this.anims.create({
+      key: 'player-idle',
+      frames: [{ key: 'player' }, { key: 'player_idle1' }],
+      frameRate: 1.6,
+      repeat: -1,
+    });
+    this.anims.create({
+      key: 'enemy-walk',
+      frames: SPR.BUG_WALK.map((_, i) => ({ key: i === 0 ? 'enemy' : `enemy_walk${i}` })),
+      frameRate: 8,
+      repeat: -1,
+    });
+  }
+
+  // Build the remaining shape-drawn textures. Each call draws
   // into an off-screen Graphics object, bakes it into a reusable texture under
   // a string key, then clears the Graphics for the next one.
   createPlaceholderTextures() {
     const g = this.make.graphics({ x: 0, y: 0, add: false });
-
-    // Player — a bright cyan rounded square.
-    const ps = CONFIG.player.size;
-    g.fillStyle(0x22d3ee, 1);
-    g.fillRoundedRect(0, 0, ps, ps, 8);
-    g.lineStyle(3, 0x0e7490, 1);
-    g.strokeRoundedRect(0, 0, ps, ps, 8);
-    g.generateTexture('player', ps, ps);
-    g.clear();
-
-    // Enemy — a red diamond-ish square so it reads as "danger".
-    const es = CONFIG.enemy.size;
-    g.fillStyle(0xef4444, 1);
-    g.fillRoundedRect(0, 0, es, es, 6);
-    g.lineStyle(3, 0x7f1d1d, 1);
-    g.strokeRoundedRect(0, 0, es, es, 6);
-    g.generateTexture('enemy', es, es);
-    g.clear();
-
-    // Bullet — a small yellow circle.
-    const bs = CONFIG.bullet.size;
-    g.fillStyle(0xfde047, 1);
-    g.fillCircle(bs / 2, bs / 2, bs / 2);
-    g.generateTexture('bullet', bs, bs);
-    g.clear();
 
     // Ground tile — a dark slab with a lighter top edge (reads as grass/dirt).
     const ts = CONFIG.terrain.tileSize;

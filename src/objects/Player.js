@@ -9,6 +9,21 @@
 
 import Phaser from 'phaser';
 import { CONFIG } from '../config.js';
+import {
+  GUN_ORIGIN,
+  SHOULDER,
+  PLAYER_BOB,
+  PLAYER_LEAN,
+  TROOPER_PIXEL,
+} from '../assets/sprites.js';
+
+// Shot animation, by ms since the shot: [big flash + hard kick, small flash +
+// settling kick], then back to the plain gun.
+const FIRE_STAGE_MS = [45, 90];
+const FIRE_STAGE_TEX = ['player_gunFire0', 'player_gunFire1', 'player_gun'];
+const FIRE_KICK_PX = [4, 2, 0];
+const LOW_READY = 0.35; // rad the rifle dips when not aiming
+const MUZZLE_PX = 52; // shoulder -> barrel tip on the gun texture
 
 export default class Player extends Phaser.Physics.Arcade.Sprite {
   constructor(scene, x, y, bulletPool) {
@@ -21,7 +36,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     // Body setup: collide with world bounds is OFF on the sides (endless world),
     // gravity comes from the global arcade config.
     this.setCollideWorldBounds(false);
-    this.body.setSize(CONFIG.player.size, CONFIG.player.size);
+    this.fitBody();
 
     // State
     this.maxHealth = CONFIG.player.maxHealth;
@@ -30,6 +45,58 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     this.lastFireTime = 0; // timestamp of last shot (for cooldown)
     this.invincibleUntil = 0; // timestamp; while now < this, immune to damage
     this.superMode = false; // when true, move + fire much faster (see CONFIG.superMode)
+
+    // The gun arm is its own image so it can rotate to any aim angle while
+    // the body plays its run cycle. Drawn just above the body (depth 10).
+    this.gun = scene.add
+      .image(x, y, 'player_gun')
+      .setOrigin(GUN_ORIGIN.x, GUN_ORIGIN.y)
+      .setDepth(11);
+
+    // Spent brass, ejected up and back on every shot. The angle is read per
+    // particle so it follows which way the trooper faces.
+    this.casingAngle = -110;
+    this.casings = scene.add
+      .particles(0, 0, 'casing', {
+        emitting: false,
+        lifespan: 650,
+        speed: { min: 110, max: 190 },
+        angle: { onEmit: () => this.casingAngle + Phaser.Math.Between(-15, 15) },
+        gravityY: 1300,
+        rotate: { start: 0, end: 720 },
+        alpha: { start: 1, end: 0 },
+      })
+      .setDepth(12);
+  }
+
+  // Cosmetic squash/stretch (SuperModeEffects) that pivots at the FEET, so a
+  // squashed trooper stays planted instead of hovering. The display origin is
+  // moved instead of the position, so x/y keep meaning "center of the
+  // unscaled sprite" for the camera, aiming and everything else.
+  setDeform(sx = 1, sy = 1) {
+    this.setScale(sx, sy);
+    // Feet are drawn at y + sy * (H - originY); keep that at y + H/2.
+    this.setDisplayOrigin(this.width / 2, this.height - this.height / (2 * sy));
+    this.fitBody(sx, sy);
+  }
+
+  // Collision box: size x size, centered, bottom on the feet (the art is
+  // taller than the box). Arcade places the body at
+  // y + scaleY * (offset - displayOrigin) and scales its size, so these
+  // offsets cancel the deform and the box keeps a constant world size/spot.
+  fitBody(sx = 1, sy = 1) {
+    const S = CONFIG.player.size;
+    this.body.setSize(S / sx, S / sy, false);
+    this.body.setOffset(this.width / 2 - S / (2 * sx), this.height - S / sy);
+  }
+
+  // World position of a point given in px from the unscaled sprite's center
+  // (facing right), honoring flip, squash and the moved display origin.
+  localToWorld(lx, ly) {
+    return {
+      x: this.x + lx * (this.flipX ? -1 : 1) * this.scaleX,
+      y: this.y + this.scaleY * (this.height / 2 + ly - this.displayOriginY),
+    };
   }
 
   // Called every frame from GameScene.update.
@@ -39,6 +106,80 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     this.handleMovement(leftStick);
     this.handleAimAndFire(time, rightStick);
     this.updateInvincibilityVisual(time);
+    this.updateVisuals(time, rightStick);
+  }
+
+  // Facing, body animation, and the gun arm. Purely cosmetic.
+  updateVisuals(time, rightStick) {
+    const vx = this.body.velocity.x;
+    const moving = Math.abs(vx) > 10;
+
+    // Face where we shoot; otherwise face where we walk; idle keeps last facing.
+    if (rightStick.isActive) this.setFlipX(Math.cos(this.aimAngle) < 0);
+    else if (moving) this.setFlipX(vx < 0);
+
+    if (!this.body.onFloor()) {
+      this.stop();
+      this.setTexture(this.body.velocity.y < 0 ? 'player_jump' : 'player_fall');
+    } else if (moving) {
+      // Backing up while aiming forward: play the stride in reverse so the
+      // legs step backwards instead of moonwalking.
+      const backward = vx < 0 !== this.flipX;
+      const a = this.anims;
+      if (!a.isPlaying || a.currentAnim?.key !== 'player-run' || a.inReverse !== backward) {
+        if (backward) this.playReverse('player-run');
+        else this.play('player-run');
+      }
+      // Legs keep pace with ground speed (super mode sprints).
+      a.timeScale = Math.max(0.6, Math.abs(vx) / CONFIG.player.moveSpeed);
+    } else {
+      this.play('player-idle', true);
+      this.anims.timeScale = 1;
+    }
+
+    // Not aiming: rifle at low ready in the facing direction.
+    const angle = rightStick.isActive
+      ? this.aimAngle
+      : this.flipX
+        ? Math.PI - LOW_READY
+        : LOW_READY;
+
+    // The shoulder rides the body frame's bob and lean, so the rifle moves
+    // with the stride and the breathing.
+    const key = this.texture.key;
+    const leanPx = (PLAYER_LEAN[key] ?? 0) * TROOPER_PIXEL;
+    const bobPx = (PLAYER_BOB[key] ?? 0) * TROOPER_PIXEL;
+    const shoulder = this.localToWorld(SHOULDER.x + leanPx, SHOULDER.y + bobPx);
+
+    const since = time - this.lastFireTime;
+    const stage = since < FIRE_STAGE_MS[0] ? 0 : since < FIRE_STAGE_MS[1] ? 1 : 2;
+    const kick = FIRE_KICK_PX[stage];
+
+    this.gun
+      .setTexture(FIRE_STAGE_TEX[stage])
+      .setPosition(shoulder.x - Math.cos(angle) * kick, shoulder.y - Math.sin(angle) * kick)
+      .setRotation(angle)
+      .setAlpha(this.alpha)
+      // Keep the gun upright when aiming left by mirroring it vertically.
+      // Negative scale mirrors around the origin (the shoulder); setFlipY
+      // would mirror around the texture's center and lift the gun into the face.
+      .setScale(this.scaleX, Math.cos(angle) < 0 ? -this.scaleY : this.scaleY);
+
+    // Mirror the super-mode tint pulse onto the gun.
+    if (this.isTinted) this.gun.setTint(this.tintTopLeft);
+    else this.gun.clearTint();
+  }
+
+  // Kick a spent casing out of the ejection port (a little ahead of the
+  // shoulder along the barrel), flung up and back.
+  ejectCasing() {
+    const port = 14;
+    this.casingAngle = this.flipX ? -70 : -110;
+    this.casings.emitParticleAt(
+      this.gun.x + Math.cos(this.gun.rotation) * port,
+      this.gun.y + Math.sin(this.gun.rotation) * port,
+      1
+    );
   }
 
   handleMovement(leftStick) {
@@ -67,11 +208,11 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       (this.superMode ? CONFIG.superMode.fireRateDivisor : 1);
     if (time - this.lastFireTime >= cooldown) {
       this.lastFireTime = time;
-      // Spawn the bullet just outside the player body in the aim direction.
-      const spawnDist = CONFIG.player.size * 0.6;
-      const bx = this.x + Math.cos(this.aimAngle) * spawnDist;
-      const by = this.y + Math.sin(this.aimAngle) * spawnDist;
+      // Spawn the bullet at the rifle's muzzle (shoulder + barrel length).
+      const bx = this.gun.x + Math.cos(this.aimAngle) * MUZZLE_PX;
+      const by = this.gun.y + Math.sin(this.aimAngle) * MUZZLE_PX;
       this.bulletPool.fire(bx, by, this.aimAngle);
+      this.ejectCasing();
       // Announce the shot so effects (camera shake, future muzzle flash/SFX)
       // can react without Player knowing about them. Sprites are EventEmitters.
       this.emit('fire');

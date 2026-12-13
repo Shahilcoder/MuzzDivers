@@ -46,7 +46,12 @@ export default class EnemyManager {
     const y = this.terrain.groundTopY - CONFIG.enemy.size - 120; // drop-in height
     enemy.setActive(true).setVisible(true).setPosition(x, y);
     enemy.body.enable = true;
-    enemy.body.setSize(CONFIG.enemy.size, CONFIG.enemy.size);
+    // The art is wider/taller than the hitbox (legs); keep the box centered
+    // horizontally but flush with the feet so the bug stands ON the ground.
+    const s = CONFIG.enemy.size;
+    enemy.body.setSize(s, s, false);
+    enemy.body.setOffset((enemy.width - s) / 2, enemy.height - s);
+    enemy.play('enemy-walk');
     enemy.setVelocity(0, 0);
     enemy.health = CONFIG.enemy.health;
     return enemy;
@@ -101,6 +106,7 @@ export default class EnemyManager {
       // Walk horizontally toward the player; gravity handles the vertical.
       const dir = player.x < enemy.x ? -1 : 1;
       enemy.setVelocityX(dir * CONFIG.enemy.speed);
+      enemy.setFlipX(dir > 0); // art faces left
 
       // Recycle if it fell in a pit or dropped well behind the camera.
       if (enemy.y > this.terrain.worldBottom || enemy.x < leftEdge) {
