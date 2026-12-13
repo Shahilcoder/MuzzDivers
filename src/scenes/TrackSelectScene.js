@@ -17,7 +17,7 @@ import Phaser from 'phaser';
 import { CONFIG } from '../config.js';
 import UiButton from '../systems/UiButton.js';
 import { trackStore } from '../systems/TrackStore.js';
-import { decodeToPeaks, durationFromCache } from '../systems/AudioPeaks.js';
+import { decodeToPeaks } from '../systems/AudioPeaks.js';
 import { ensureTrackAudio } from '../systems/trackSource.js';
 import { formatDuration } from '../systems/SuperWindows.js';
 
@@ -240,6 +240,10 @@ export default class TrackSelectScene extends Phaser.Scene {
     if (!this.alive) return;
 
     this.records = records;
+    // Open on the page holding the selected track — built-ins fill page 1, so
+    // a selected upload would otherwise start off-screen.
+    const selectedIndex = this.entries().findIndex((e) => e.id === trackStore.getSelectedId());
+    this.page = Math.max(0, Math.floor(selectedIndex / CONFIG.tracks.listPageSize));
 
     if (trackStore.available === false) {
       this.setStatus(
@@ -259,7 +263,7 @@ export default class TrackSelectScene extends Phaser.Scene {
       ...CONFIG.music.builtIn.map((t) => ({
         id: t.id,
         name: t.name,
-        duration: durationFromCache(this, t.key),
+        duration: t.duration,
         windowCount: t.superWindows.length,
         isDefault: true,
         record: { id: t.id },
@@ -502,9 +506,10 @@ export default class TrackSelectScene extends Phaser.Scene {
     }
 
     this.setStatus(`Deleted "${entry.name}".`, '#94a3b8');
+    const page = this.page; // refresh() jumps to the selected track; stay put
     await this.refresh();
     if (!this.alive) return;
-    this.setPage(Math.min(this.page, this.pageCount - 1));
+    this.setPage(page); // clamps if this page no longer exists
   }
 
   async handleFile(file) {

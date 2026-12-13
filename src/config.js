@@ -86,11 +86,13 @@ export const CONFIG = {
     // Bundled tracks, in picker order. The first one's id must equal
     // tracks.defaultId — it's the fallback when nothing is selected.
     // superWindows: playback-time windows (seconds) where super mode is active.
-    // Audio URLs live in BootScene (keyed by id), since config is plain data.
+    // Audio URLs live in trackSource.js (keyed by id), since config is plain data.
+    // duration (seconds) is listed here because only the default is preloaded.
     builtIn: [
       {
         id: 'default',
         key: 'music',
+        duration: 199.7,
         name: 'PROVANT — Fatestrange Fake',
         // 00:38–01:17, 02:08–02:46
         superWindows: [
@@ -101,6 +103,7 @@ export const CONFIG = {
       {
         id: 'builtin-inertia',
         key: 'music-inertia',
+        duration: 181,
         name: 'INERTIA — to be hero X',
         // 00:45–01:16, 01:56–02:27, 02:43–03:16
         superWindows: [
@@ -112,6 +115,7 @@ export const CONFIG = {
       {
         id: 'builtin-level',
         key: 'music-level',
+        duration: 171.5,
         name: 'LEveL — Solo Leveling',
         // File is pre-trimmed (original 0:11–3:12), so these are the original
         // 00:41–01:16, 01:42–02:17, 02:35–03:11 shifted back 11s.

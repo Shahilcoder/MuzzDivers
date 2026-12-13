@@ -11,18 +11,7 @@
 
 import Phaser from 'phaser';
 import { CONFIG } from '../config.js';
-// Imported as a URL so Vite bundles + fingerprints the file for production
-// builds. A bare path would only resolve for files placed in public/.
-import provantUrl from '../assets/audio/PROVANT_Fatestrange_Fake.mp3';
-import inertiaUrl from '../assets/audio/INERTIA_to_be_hero_X.mp3';
-import levelUrl from '../assets/audio/LEveL_solo_leveling.mp3';
-
-// Built-in track id (CONFIG.music.builtIn) -> bundled audio URL.
-const BUILT_IN_AUDIO = {
-  default: provantUrl,
-  'builtin-inertia': inertiaUrl,
-  'builtin-level': levelUrl,
-};
+import { BUILT_IN_AUDIO, defaultTrackDescriptor } from '../systems/trackSource.js';
 import * as SPR from '../assets/sprites.js';
 import { createTileset, createBackdrop } from '../assets/terrainArt.js';
 
@@ -37,9 +26,11 @@ export default class BootScene extends Phaser.Scene {
     // ('player', 'enemy', 'bullet', ...), so swapping in PNGs later means
     // this.load.image(key, url) here with the same keys.
 
-    // Soundtracks — GameScene plays the chosen one on a loop and uses its
-    // playback position to drive super mode (see CONFIG.music).
-    for (const t of CONFIG.music.builtIn) this.load.audio(t.key, BUILT_IN_AUDIO[t.id]);
+    // Only the default soundtrack is preloaded, so "just play" is instant. The
+    // other built-ins load on demand in ensureTrackAudio() — preloading all of
+    // them delays the first screen and pins ~190 MB of decoded PCM on mobile.
+    const def = defaultTrackDescriptor();
+    this.load.audio(def.key, BUILT_IN_AUDIO[def.id]);
   }
 
   create() {
