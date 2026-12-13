@@ -11,7 +11,7 @@
 import { CONFIG } from '../config.js';
 import { LEVEL_1 } from '../levels/level1.js';
 
-// Frame indices in the 'tiles' strip drawn by BootScene.
+// Frame indices in the 'tiles' strip drawn by src/assets/terrainArt.js.
 export const TILE = {
   ROCK: 0,
   ROCK_TOP: 1, // rock with open air above: slime-edged
@@ -20,11 +20,39 @@ export const TILE = {
   LEDGE: 4,
   ACID_TOP: 5,
   ACID: 6,
+  GENTLE_UP_LO: 7, // 'u'  a gentle rise is two tiles: uU
+  GENTLE_UP_HI: 8, // 'U'
+  GENTLE_DOWN_HI: 9, // 'd'  a gentle fall is two tiles: dD
+  GENTLE_DOWN_LO: 10, // 'D'
+};
+export const TILE_COUNT = 11;
+
+// Every slope tile's surface height at its [left, right] edge, as a fraction
+// of the tile (0 = top, 1 = bottom). Physics and art both read this.
+export const SLOPES = {
+  [TILE.SLOPE_UP]: [1, 0],
+  [TILE.SLOPE_DOWN]: [0, 1],
+  [TILE.GENTLE_UP_LO]: [1, 0.5],
+  [TILE.GENTLE_UP_HI]: [0.5, 0],
+  [TILE.GENTLE_DOWN_HI]: [0, 0.5],
+  [TILE.GENTLE_DOWN_LO]: [0.5, 1],
 };
 
-const CHAR = { '#': TILE.ROCK, '/': TILE.SLOPE_UP, '\\': TILE.SLOPE_DOWN, '=': TILE.LEDGE, '~': TILE.ACID };
-const isRockish = (i) => i === TILE.ROCK || i === TILE.ROCK_TOP || i === TILE.SLOPE_UP || i === TILE.SLOPE_DOWN;
-const isSlope = (i) => i === TILE.SLOPE_UP || i === TILE.SLOPE_DOWN;
+const CHAR = {
+  '#': TILE.ROCK,
+  '/': TILE.SLOPE_UP,
+  '\\': TILE.SLOPE_DOWN,
+  u: TILE.GENTLE_UP_LO,
+  U: TILE.GENTLE_UP_HI,
+  d: TILE.GENTLE_DOWN_HI,
+  D: TILE.GENTLE_DOWN_LO,
+  '=': TILE.LEDGE,
+  '~': TILE.ACID,
+};
+// Map characters that place an object in an otherwise empty cell.
+const DECOR = { v: 'plant', h: 'vine', g: 'gem' };
+const isSlope = (i) => i in SLOPES;
+const isRockish = (i) => i === TILE.ROCK || i === TILE.ROCK_TOP || isSlope(i);
 const isAcid = (i) => i === TILE.ACID || i === TILE.ACID_TOP;
 
 // How far above a slope a body can be and still get pulled onto it. Keeps
@@ -37,13 +65,15 @@ export default class Level {
     this.scene = scene;
     const ts = (this.tileSize = CONFIG.level.tileSize);
     this.spawns = [];
+    this.decor = []; // { kind, x, y } at the cell center
 
-    // ASCII -> tile indices; markers become empty cells.
+    // ASCII -> tile indices; markers and decor become empty cells.
     const data = rows.map((row, r) =>
       [...row].map((ch, c) => {
         const at = { x: c * ts + ts / 2, y: r * ts + ts / 2 };
         if (ch === 'P') this.playerStart = at;
         if (ch === 'L' || ch === 'R') this.spawns.push(at);
+        if (DECOR[ch]) this.decor.push({ kind: DECOR[ch], ...at });
         return CHAR[ch] ?? -1;
       })
     );
@@ -62,7 +92,7 @@ export default class Level {
     this.width = this.map.widthInPixels;
     this.height = this.map.heightInPixels;
 
-    this.layer.setCollision([TILE.ROCK, TILE.ROCK_TOP, TILE.SLOPE_UP, TILE.SLOPE_DOWN]);
+    this.layer.setCollision([TILE.ROCK, TILE.ROCK_TOP, ...Object.keys(SLOPES).map(Number)]);
     this.layer.forEachTile((t) => {
       if (t.index === TILE.LEDGE) t.setCollision(false, false, true, false);
     });
@@ -76,8 +106,9 @@ export default class Level {
   // World y of a slope tile's surface at world x (clamped to the tile).
   slopeSurface(tile, x) {
     const ts = this.tileSize;
-    const dx = Math.min(Math.max(x - tile.pixelX, 0), ts);
-    return tile.index === TILE.SLOPE_UP ? tile.pixelY + ts - dx : tile.pixelY + dx;
+    const t = Math.min(Math.max((x - tile.pixelX) / ts, 0), 1);
+    const [l, r] = SLOPES[tile.index];
+    return tile.pixelY + ts * (l + (r - l) * t);
   }
 
   // Is world point (x, y) inside solid rock? (Slopes: only below the diagonal.)
@@ -91,6 +122,12 @@ export default class Level {
   isGroundAt(x, y) {
     const i = this.tileAt(x, y);
     return isRockish(i) || i === TILE.LEDGE;
+  }
+
+  // Is there a ledge 1-2 tiles above feet at world y `feetY`, at world x?
+  isLedgeAbove(x, feetY) {
+    const ts = this.tileSize;
+    return [1, 2].some((k) => this.tileAt(x, feetY - k * ts + 1) === TILE.LEDGE);
   }
 
   isInAcid(sprite) {

@@ -15,6 +15,7 @@ import BulletPool from '../systems/BulletPool.js';
 import DesktopControls from '../systems/DesktopControls.js';
 import VirtualJoystick from '../systems/VirtualJoystick.js';
 import Level from '../systems/Level.js';
+import Backdrop from '../systems/Backdrop.js';
 import EnemyManager from '../systems/EnemyManager.js';
 import SuperModeEffects from '../systems/SuperModeEffects.js';
 import { defaultTrackDescriptor } from '../systems/trackSource.js';
@@ -28,6 +29,7 @@ export default class GameScene extends Phaser.Scene {
     // --- Level (finite hand-built map) -----------------------------------
     this.level = new Level(this);
     this.physics.world.setBounds(0, 0, this.level.width, this.level.height);
+    this.backdrop = new Backdrop(this, this.level.height);
 
     // --- Systems ---------------------------------------------------------
     this.bulletPool = new BulletPool(this);
@@ -106,6 +108,10 @@ export default class GameScene extends Phaser.Scene {
       }
     );
 
+    // --- Decorations, gem pickups, egg nests ------------------------------
+    this.gemBonus = 0;
+    this.createDecor();
+
     // --- Camera ----------------------------------------------------------
     // Follow the player. A vertical dead-zone keeps the view steady during
     // small jumps instead of bobbing with every hop.
@@ -157,6 +163,70 @@ export default class GameScene extends Phaser.Scene {
     this.layoutUI(this.scale.gameSize);
   }
 
+  // Place the map's decorations (level.decor), the gem pickups, and an egg
+  // nest at each enemy spawn. All scenery except the gems.
+  createDecor() {
+    const ts = this.level.tileSize;
+    const GEM_TINTS = [0x4ade80, 0x38bdf8, 0xf472b6];
+    this.gems = this.physics.add.staticGroup();
+
+    for (const { kind, x, y } of this.level.decor) {
+      if (kind === 'plant') {
+        // Root sunk into the slime band of the ground below the cell.
+        this.add.image(x, y + ts / 2 + 6, 'plant').setOrigin(0.5, 1).setDepth(-1);
+      } else if (kind === 'vine') {
+        // Hangs from the underside of the ledge slab in the cell above.
+        const top = y - ts / 2 - 40;
+        const vine = this.add.image(x, top, 'vine').setOrigin(0.5, 0).setDepth(-1);
+        // Cut it short above whatever ground is below, so it never pokes in.
+        let ground = y;
+        while (ground < this.level.height && !this.level.isGroundAt(x, ground)) ground += ts;
+        const groundTop = Math.floor(ground / ts) * ts;
+        vine.setCrop(0, 0, vine.width, Math.min(vine.height, groundTop - top - 12));
+        this.tweens.add({
+          targets: vine,
+          angle: { from: -3, to: 3 },
+          duration: Phaser.Math.Between(1800, 2600),
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      } else if (kind === 'gem') {
+        const gem = this.gems.create(x, y, 'gem').setTint(Phaser.Utils.Array.GetRandom(GEM_TINTS));
+        // Visual bob only; the static body stays put at the cell center.
+        this.tweens.add({ targets: gem, y: y - 6, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: Phaser.Math.Between(0, 900) });
+      }
+    }
+
+    this.physics.add.overlap(this.player, this.gems, (player, gem) => this.collectGem(gem));
+
+    // Egg nests sit on the spawn points; the matching nest wobbles whenever a
+    // bug comes out of it (EnemyManager emits 'enemy-spawn' with the index).
+    this.nests = this.level.spawns.map(({ x, y }) =>
+      this.add.image(x, y + ts / 2 + 4, 'eggs').setOrigin(0.5, 1).setDepth(-1)
+    );
+    this.events.on('enemy-spawn', (i) => {
+      const nest = this.nests[i];
+      this.tweens.killTweensOf(nest);
+      nest.setScale(1);
+      this.tweens.add({ targets: nest, scaleX: 1.12, scaleY: 0.88, duration: 90, yoyo: true, repeat: 1 });
+    });
+  }
+
+  // Bank a gem's points, hide it, and bring it back after respawnMs.
+  collectGem(gem) {
+    gem.disableBody(true, true);
+    this.gemBonus += CONFIG.gems.points;
+
+    const pop = this.add
+      .text(gem.x, gem.y, `+${CONFIG.gems.points}`, { fontFamily: 'monospace', fontSize: '22px', color: '#fde047', fontStyle: 'bold' })
+      .setOrigin(0.5)
+      .setDepth(20);
+    this.tweens.add({ targets: pop, y: gem.y - 50, alpha: 0, duration: 700, onComplete: () => pop.destroy() });
+
+    this.time.delayedCall(CONFIG.gems.respawnMs, () => gem.enableBody(false, 0, 0, true, true));
+  }
+
   // Re-position the size-dependent UI after the canvas dimensions change.
   // gameSize is a Phaser.Structs.Size with .width / .height (the new canvas
   // dimensions in the 720-tall design space).
@@ -166,6 +236,7 @@ export default class GameScene extends Phaser.Scene {
     this.scoreText.x = gameSize.width - 24;
     this.superBtn.x = gameSize.width - 24;
     const halfW = gameSize.width / 2;
+    this.backdrop.resize(gameSize.width);
 
     this.leftStick.setZone({
       x: 0,
@@ -254,7 +325,8 @@ export default class GameScene extends Phaser.Scene {
     const seconds = Math.floor((this.time.now - this.startTime) / 1000);
     return (
       seconds * CONFIG.scoring.pointsPerSecond +
-      this.kills * CONFIG.scoring.killPoints
+      this.kills * CONFIG.scoring.killPoints +
+      this.gemBonus
     );
   }
 
@@ -306,8 +378,9 @@ export default class GameScene extends Phaser.Scene {
     // 3. Spawn/steer/recycle enemies.
     this.enemies.update(time, this.player);
 
-    // 4. Recycle spent bullets.
+    // 4. Recycle spent bullets; scroll the parallax backdrop.
     this.bulletPool.update(this.cameras.main.scrollX);
+    this.backdrop.update(this.cameras.main);
 
     // 5. Drive super mode from the music's playback position. music.seek is
     //    0 until the browser unlocks audio on first gesture, so super mode

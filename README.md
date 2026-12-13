@@ -5,8 +5,8 @@ A twin-aim platformer shooter for mobile browsers, built with
 
 Hold out on a hand-built alien map: climb slopes, jump up through ledges
 (hold down to drop back through), avoid the acid pits, and gun down the bugs
-pouring in from both ends with a 360° twin-stick aim. Score = seconds survived +
-kills. Best score is saved in your browser.
+pouring in from both ends with a 360° twin-stick aim. Grab gems on the hard-to-
+reach perches. Score = seconds survived + kills + gems. Best score is saved in your browser.
 
 **Super mode is driven by the music.** Mark the drops in a track and the player
 gets double speed and a 6x fire rate for exactly those stretches. Bring your own
@@ -67,18 +67,24 @@ src/
   main.js                 Phaser.Game config (scaling, gravity, scene list)
   config.js               ALL tunable constants — start here to rebalance
   scenes/
-    BootScene.js          generates placeholder art (one swap-point for sprites)
+    BootScene.js          bakes every texture (one swap-point for art)
     TrackSelectScene.js   track list: bundled default, upload, play, edit, delete
     TrackEditorScene.js   waveform editor: preview playback + window authoring
     GameScene.js          orchestrates systems, colliders, scoring, game-over
     GameOverScene.js      score + best (localStorage), RETRY / CHANGE TRACK
+  assets/
+    sprites.js            pixel-art data: trooper, gun, arachnid, bullet
+    terrainArt.js         painted world art: tiles, plants, vines, eggs, gems, sky
+  levels/
+    level1.js             the map as ASCII (legend at the top of the file)
   objects/
     Player.js             move, jump, aim, fire, health, i-frames
   systems/
     VirtualJoystick.js    reusable dual-stick touch control
     DesktopControls.js    keyboard/mouse fallback (same shape as a joystick)
     Level.js              tilemap from levels/level1.js: slopes, ledges, acid
-    EnemyManager.js       pooled enemies: spawn at map ends, chase, hop, contact damage
+    Backdrop.js           parallax sky, planet, mountains
+    EnemyManager.js       pooled enemies: spawn at map ends, chase, hop/climb/drop
     BulletPool.js         pooled bullets: fire along an angle, recycle off-screen
     SuperModeEffects.js   aura/trail/tint/squash juice while super is active
     trackSource.js        the ONE place "bundled track" vs "upload" differs

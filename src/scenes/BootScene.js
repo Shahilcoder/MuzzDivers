@@ -3,7 +3,8 @@
 // needs, then hand off to TrackSelectScene (which picks the music, then starts
 // GameScene).
 //
-// Characters are pixel art (data in src/assets/sprites.js); terrain, glow and
+// Characters are pixel art (data in src/assets/sprites.js); the world (tiles,
+// decor, backdrop) is painted in src/assets/terrainArt.js; glow and
 // joystick are simple shapes drawn with the Graphics API. Nothing else in the
 // codebase references raw art, so this is the ONE place art gets swapped.
 // =============================================================================
@@ -14,6 +15,7 @@ import { CONFIG } from '../config.js';
 // builds. A bare path would only resolve for files placed in public/.
 import musicUrl from '../assets/audio/PROVANT_Fatestrange_Fake.mp3';
 import * as SPR from '../assets/sprites.js';
+import { createTileset, createDecor, createBackdrop } from '../assets/terrainArt.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() {
@@ -82,7 +84,9 @@ export default class BootScene extends Phaser.Scene {
   createPlaceholderTextures() {
     const g = this.make.graphics({ x: 0, y: 0, add: false });
 
-    this.createTileset();
+    createTileset(this);
+    createDecor(this);
+    createBackdrop(this);
 
     // Super-mode aura — a soft radial glow that fades to transparent at the
     // edge. Graphics can't draw a true radial gradient, so this one texture is
@@ -115,125 +119,5 @@ export default class BootScene extends Phaser.Scene {
     g.clear();
 
     g.destroy();
-  }
-
-  // The level's tileset: one strip of 64px frames, in the order of TILE in
-  // Level.js. Purple cobblestone with neon slime edges and acid, after the
-  // reference art. Seeded RNG so the rock looks the same every run.
-  createTileset() {
-    const ts = CONFIG.level.tileSize;
-    const tex = this.textures.createCanvas('tiles', ts * 7, ts);
-    const ctx = tex.getContext();
-    const rnd = new Phaser.Math.RandomDataGenerator(['muzzdivers']);
-    const SLIME = '#a3e635';
-    const SLIME_DARK = '#4d7c0f';
-
-    // Cobbles on a 4x4 grid, each kept inside its cell so tiles meet seamlessly.
-    const rock = (ox, rows = 4) => {
-      ctx.fillStyle = '#1e1830';
-      ctx.fillRect(ox, 0, ts, (ts / 4) * rows);
-      const cell = ts / 4;
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < 4; c++) {
-          const x = ox + c * cell + 1;
-          const y = r * cell + 1;
-          ctx.fillStyle = rnd.pick(['#3b3158', '#433865', '#352c50']);
-          ctx.beginPath();
-          ctx.roundRect(x, y, cell - 2, cell - 2, 4);
-          ctx.fill();
-          ctx.fillStyle = 'rgba(160,140,220,0.25)'; // lit top-left facet
-          ctx.fillRect(x + 2, y + 1, cell - 7, 2);
-          ctx.fillStyle = 'rgba(0,0,0,0.25)'; // shaded bottom
-          ctx.fillRect(x + 2, y + cell - 5, cell - 6, 2);
-        }
-      }
-    };
-    // Slime hanging down from the line (x0,y0)-(x1,y1).
-    const drips = (x0, y0, x1, y1, n) => {
-      for (let i = 0; i < n; i++) {
-        const t = (i + rnd.frac()) / n;
-        const len = rnd.between(4, 14);
-        const w = rnd.between(3, 5);
-        ctx.fillStyle = SLIME;
-        ctx.beginPath();
-        ctx.roundRect(x0 + (x1 - x0) * t - w / 2, y0 + (y1 - y0) * t, w, len, w / 2);
-        ctx.fill();
-      }
-    };
-    const slimeLine = (x0, y0, x1, y1) => {
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = SLIME_DARK;
-      ctx.lineWidth = 9;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0 + 2);
-      ctx.lineTo(x1, y1 + 2);
-      ctx.stroke();
-      ctx.strokeStyle = SLIME;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
-      ctx.stroke();
-    };
-    const clipped = (ox, pts, draw) => {
-      ctx.save();
-      ctx.beginPath();
-      pts.forEach(([x, y]) => ctx.lineTo(ox + x, y));
-      ctx.closePath();
-      ctx.clip();
-      draw();
-      ctx.restore();
-    };
-
-    // 0 rock fill
-    rock(0);
-    // 1 rock top: lighter lip + slime band
-    rock(ts);
-    ctx.fillStyle = '#4f4475';
-    ctx.fillRect(ts, 0, ts, 6);
-    ctx.fillStyle = SLIME_DARK;
-    ctx.fillRect(ts, 0, ts, 5);
-    ctx.fillStyle = SLIME;
-    ctx.fillRect(ts, 0, ts, 3);
-    drips(ts, 3, ts * 2, 3, 3);
-    // 2 slope '/' and 3 slope '\'
-    clipped(ts * 2, [[0, ts], [ts, 0], [ts, ts]], () => {
-      rock(ts * 2);
-      drips(ts * 2, ts, ts * 3, 0, 3);
-    });
-    clipped(ts * 2, [[0, 0], [ts, 0], [ts, ts], [0, ts]], () => slimeLine(ts * 2, ts, ts * 3, 0));
-    clipped(ts * 3, [[0, 0], [ts, ts], [0, ts]], () => {
-      rock(ts * 3);
-      drips(ts * 3, 0, ts * 4, ts, 3);
-    });
-    clipped(ts * 3, [[0, 0], [ts, 0], [ts, ts], [0, ts]], () => slimeLine(ts * 3, 0, ts * 4, ts));
-    // 4 ledge: a thin slab, slime on top, drips underneath
-    clipped(ts * 4, [[0, 0], [ts, 0], [ts, 18], [ts - 6, 24], [6, 24], [0, 18]], () => rock(ts * 4, 2));
-    ctx.fillStyle = SLIME_DARK;
-    ctx.fillRect(ts * 4, 0, ts, 5);
-    ctx.fillStyle = SLIME;
-    ctx.fillRect(ts * 4, 0, ts, 3);
-    drips(ts * 4 + 8, 20, ts * 5 - 8, 20, 2);
-    // 5 acid surface, 6 acid fill
-    for (const [ox, top] of [[ts * 5, 10], [ts * 6, 0]]) {
-      const grad = ctx.createLinearGradient(0, top, 0, ts);
-      grad.addColorStop(0, '#9be22d');
-      grad.addColorStop(1, '#4d8a12');
-      ctx.fillStyle = grad;
-      ctx.fillRect(ox, top, ts, ts - top);
-      ctx.fillStyle = 'rgba(217,249,157,0.6)'; // bubbles
-      for (let i = 0; i < 4; i++) {
-        ctx.beginPath();
-        ctx.arc(ox + rnd.between(6, ts - 6), rnd.between(top + 8, ts - 6), rnd.between(2, 4), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.fillStyle = '#d9f99d'; // wavy surface highlight
-    for (let x = 0; x < ts; x += 2) {
-      ctx.fillRect(ts * 5 + x, 10 + Math.round(Math.sin((x / ts) * Math.PI * 4) * 2), 2, 3);
-    }
-    tex.refresh();
-    // Nearest-neighbour: linear filtering bleeds neighbouring frames' edges in.
-    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
 }
