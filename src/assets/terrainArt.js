@@ -27,7 +27,7 @@ const STRATA = [
 ];
 
 // Make a canvas texture, hand its 2D context to `draw`, then upload it.
-function paint(scene, key, w, h, draw, nearest = false) {
+export function paint(scene, key, w, h, draw, nearest = false) {
   const tex = scene.textures.createCanvas(key, w, h);
   draw(tex.getContext());
   tex.refresh();

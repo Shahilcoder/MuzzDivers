@@ -13,7 +13,7 @@ import Phaser from 'phaser';
 import { CONFIG } from '../config.js';
 import { BUILT_IN_AUDIO, defaultTrackDescriptor } from '../systems/trackSource.js';
 import * as SPR from '../assets/sprites.js';
-import { createTileset, createBackdrop } from '../assets/terrainArt.js';
+import { createTileset, createBackdrop, paint } from '../assets/terrainArt.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() {
@@ -44,11 +44,18 @@ export default class BootScene extends Phaser.Scene {
   // Bake every pixel-art frame into a texture, then register the animations.
   // Animation frames may come from separate textures, so no sheet packing.
   createPixelSprites() {
-    const gen = (key, data, pixelWidth = SPR.PIXEL) => {
-      this.textures.generate(key, { data, pixelWidth, palette: SPR.PALETTE });
-      // Nearest-neighbour so super mode's squash/stretch keeps pixels crisp.
-      this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
-    };
+    // One px-sized square per art char; '.' and ' ' stay transparent. Nearest-
+    // neighbour (paint's last arg) so super mode's squash/stretch keeps pixels crisp.
+    const gen = (key, data, px = SPR.PIXEL) =>
+      paint(this, key, data[0].length * px, data.length * px, (ctx) => {
+        data.forEach((row, y) =>
+          [...row].forEach((c, x) => {
+            if (c === '.' || c === ' ') return;
+            ctx.fillStyle = SPR.PALETTE[c];
+            ctx.fillRect(x * px, y * px, px, px);
+          }),
+        );
+      }, true);
 
     // Trooper body frames + gun frames: keys come straight from sprites.js.
     for (const [key, art] of Object.entries({ ...SPR.PLAYER_FRAMES, ...SPR.GUN_FRAMES })) {

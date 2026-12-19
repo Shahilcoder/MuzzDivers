@@ -1,7 +1,7 @@
 # MuzzDivers
 
 A twin-aim platformer shooter for mobile browsers, built with
-[Phaser 3](https://phaser.io/) + [Vite](https://vitejs.dev/).
+[Phaser 4](https://phaser.io/) + [Vite](https://vitejs.dev/).
 
 Hold out on a hand-built wasteland map: climb slopes, jump up through ledges
 (hold down to drop back through), avoid the toxic sludge pits, and gun down the bugs
