@@ -1,6 +1,6 @@
 {
   "name": "muzzdivers",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MuzzDivers — twin-aim platformer shooter (Phaser 4 + Vite)",
   "type": "module",
   "scripts": {
