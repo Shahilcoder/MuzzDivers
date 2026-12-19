@@ -105,7 +105,7 @@ export default class EnemyManager {
     this.maybeSpawn(time);
 
     const E = CONFIG.enemy;
-    this.group.getChildren().forEach((enemy) => {
+    this.group.children.forEach((enemy) => {
       if (!enemy || !enemy.active) return true;
       const body = enemy.body;
 
