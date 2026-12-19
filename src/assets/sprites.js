@@ -3,7 +3,7 @@
 //
 // Each sprite is an array of equal-length strings; one char = one art pixel,
 // '.' = transparent, any other char is looked up in PALETTE. BootScene feeds
-// these to Phaser's textures.generate() at PIXEL px per art pixel.
+// these to a canvas texture (BootScene.createPixelSprites) at PIXEL px per art pixel.
 //
 // Edit art here: change a char, reload, done. Keep every row of a sprite the
 // same length or the texture comes out skewed.

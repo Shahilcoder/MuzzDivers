@@ -65,7 +65,7 @@ export default class BulletPool {
     const leftEdge = scrollX - 200;
     const rightEdge = scrollX + this.scene.scale.width + 200;
 
-    this.group.children.iterate((bullet) => {
+    this.group.getChildren().forEach((bullet) => {
       if (!bullet || !bullet.active) return true;
       const expired = now - bullet.firedAt > CONFIG.bullet.lifespanMs;
       const offScreen = bullet.x < leftEdge || bullet.x > rightEdge;
