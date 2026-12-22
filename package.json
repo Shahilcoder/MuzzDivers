@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node scripts/sprites.test.js",
+    "sprites": "node scripts/sprites.js",
+    "sprites:preview": "node scripts/sprites.js --preview"
   },
   "dependencies": {
     "phaser": "^4.3.0"

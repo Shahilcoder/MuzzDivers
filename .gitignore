@@ -38,3 +38,9 @@ Thumbs.db
 .claude/settings.local.json
 
 graphify-out/
+
+# Sprite previews (npm run sprites:preview)
+sprite-preview/
+
+# Raw research notes (conclusions live in docs/)
+research_notes/

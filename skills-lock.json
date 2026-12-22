@@ -63,6 +63,14 @@
       "sourceUrl": "https://phaser.io",
       "wellKnownDigest": "sha256:68047b242c547557da6fdda6b424057141f8b6a82916f61945d7264bacc40f75"
     },
+    "game-feel": {
+      "commit": "2edd54a2af7234030770e862b155057df79988be",
+      "computedHash": "46e1d4adef01ae2b63aa69ca6faa41d1830da3088a04f6655eeb1bc29e6c7cb2",
+      "installMode": "copy",
+      "skillPath": "skills/disciplines/game-feel/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
     "game-object-components": {
       "computedHash": "03c5b79db46b40f3d9c86864bad4c9909d1f9c83b15ba3581236612a6675dcc1",
       "source": "phaser.io",
@@ -76,6 +84,14 @@
       "sourceType": "well-known",
       "sourceUrl": "https://phaser.io",
       "wellKnownDigest": "sha256:d2034cb9e67ac74a025f7f584bf90b4276184af5b58edc6e88add52fae849166"
+    },
+    "game-ui-ux": {
+      "commit": "2edd54a2af7234030770e862b155057df79988be",
+      "computedHash": "0fb4cfd34e6781c2c87e1756f2ddf6e6374d498edffb288cbb195fea04fee39f",
+      "installMode": "copy",
+      "skillPath": "skills/disciplines/game-ui-ux/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
     },
     "geometry-and-math": {
       "computedHash": "d66132a0107b632daa81874ca74f192a89e43632744924162d72c807565ddf54",
@@ -104,6 +120,14 @@
       "sourceType": "well-known",
       "sourceUrl": "https://phaser.io",
       "wellKnownDigest": "sha256:3d185c603815d92423afadba0746dd1c21974d5bbfedad525d8905e29895e0f7"
+    },
+    "level-design": {
+      "commit": "2edd54a2af7234030770e862b155057df79988be",
+      "computedHash": "1b1b4eb134384bf6a4b11e5084e4376d17b4dc07d3315e285e3a4fdb219a0f66",
+      "installMode": "copy",
+      "skillPath": "skills/disciplines/level-design/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
     },
     "lighting": {
       "computedHash": "ab2141006045aba7c44154be32f94bf5e62fad7040adc8dd74746be7c4eb84b3",
@@ -153,6 +177,14 @@
       "sourceType": "well-known",
       "sourceUrl": "https://phaser.io",
       "wellKnownDigest": "sha256:08dfa2bd4dc654d4bb64ad9543829d5af3a29cb5ad751195b3229472d5df64cd"
+    },
+    "platformer": {
+      "commit": "2edd54a2af7234030770e862b155057df79988be",
+      "computedHash": "4d7e13c50dcb40767dbdc6962cb83be1073c0d7165de6bae99932f9ccdb968c5",
+      "installMode": "copy",
+      "skillPath": "skills/genres/platformer/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
     },
     "render-textures": {
       "computedHash": "ba8bc9d2d1f217b9981a2c5a77146cfb88c86c99cf2c42839e2ea15e566154b2",
