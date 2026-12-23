@@ -70,6 +70,7 @@ export default class EnemyManager {
     enemy.body.setSize(w, h, false);
     // Box centered horizontally; flush with the feet (ground) or centered (flyer).
     enemy.body.setOffset((enemy.width - w) / 2, flying ? (enemy.height - h) / 2 : enemy.height - h);
+    enemy.anims.timeScale = 1; // a brute killed mid-charge left this at 2.5
     enemy.play(art.anim);
     enemy.setVelocity(0, 0);
 
@@ -133,7 +134,8 @@ export default class EnemyManager {
         enemy.flashUntil = 0;
         enemy.clearTint();
       }
-      if (this.level.isInAcid(enemy)) {
+      // Sludge kills ground bugs; flyers pass over (and through) it.
+      if (enemy.kind !== 'flyer' && this.level.isInAcid(enemy)) {
         this.recycle(enemy);
         continue;
       }

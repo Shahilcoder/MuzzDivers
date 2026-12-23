@@ -73,8 +73,10 @@ export default class Juice {
     if (this.muzzle.visible && this.scene.time.now > this.muzzleUntil) this.muzzle.setVisible(false);
   }
 
-  shake([ms, intensity]) {
-    this.scene.cameras.main.shake(ms, intensity);
+  // Phaser ignores a shake while another runs, so the per-shot shake (and
+  // super mode's) would swallow the stronger ones: those pass force = true.
+  shake([ms, intensity], force = false) {
+    this.scene.cameras.main.shake(ms, intensity, force);
   }
 
   // Throttled one-shot sound. Missing keys are skipped, so the game runs
@@ -116,21 +118,21 @@ export default class Juice {
     const big = enemy.kind === 'brute' || Math.random() < F.bigExplosionChance;
     this.playFx(big ? 'explosion' : 'bug_death', enemy.x, enemy.y);
     this.splatBelow(enemy.x, enemy.body.bottom);
-    this.shake(big ? F.shake.big : F.shake.kill);
+    this.shake(big ? F.shake.big : F.shake.kill, true);
     this.sfx(big ? 'explode' : 'kill');
     this.hitStop(superMode);
   }
 
   playerHurt() {
     const F = CONFIG.feel;
-    this.shake(F.shake.hurt);
+    this.shake(F.shake.hurt, true);
     this.scene.cameras.main.flash(F.hurtFlashMs, 255, 60, 60);
     this.sfx('hurt');
   }
 
   playerDeath(player) {
     this.playFx('explosion', player.x, player.y);
-    this.shake(CONFIG.feel.shake.big);
+    this.shake(CONFIG.feel.shake.big, true);
     this.sfx('death');
   }
 

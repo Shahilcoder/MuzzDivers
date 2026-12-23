@@ -19,13 +19,7 @@ import UiButton from '../systems/UiButton.js';
 import { trackStore } from '../systems/TrackStore.js';
 import { decodeToPeaks } from '../systems/AudioPeaks.js';
 import { ensureTrackAudio } from '../systems/trackSource.js';
-import { formatDuration } from '../systems/SuperWindows.js';
-
-// Monospace, so a character count is a reliable width.
-function truncate(text, maxChars) {
-  if (maxChars < 4 || text.length <= maxChars) return text;
-  return `${text.slice(0, maxChars - 1)}\u2026`;
-}
+import { formatDuration, truncate } from '../systems/SuperWindows.js';
 
 const ROW_HEIGHT = 88;
 const ROW_GAP = 10;
@@ -98,14 +92,15 @@ export default class TrackSelectScene extends Phaser.Scene {
       .setOrigin(0.5, 0);
 
     this.statusText = this.add
-      .text(cx, this.scale.height - 52, '', {
+      .text(cx, this.scale.height - 20, '', {
         fontFamily: CONFIG.font,
         fontSize: '16px',
         color: '#fde047',
         align: 'center',
         wordWrap: { width: this.contentWidth },
+        lineSpacing: 8, // the pixel font's lines touch without it
       })
-      .setOrigin(0.5, 0);
+      .setOrigin(0.5, 1); // bottom-anchored: a wrapped message grows upward
 
     const listBottom = LIST_TOP + CONFIG.tracks.listPageSize * (ROW_HEIGHT + ROW_GAP);
     const left = this.contentLeft;
@@ -329,10 +324,10 @@ export default class TrackSelectScene extends Phaser.Scene {
     keep.push(panel);
 
     // Long filenames are the norm ("01 - Artist - Title (Extended Mix).mp3").
-    // Truncating the string beats clipping the texture: monospace means a
+    // Truncating the string beats clipping the texture: a monospace font means a
     // character budget is an exact pixel budget, and the ellipsis tells the
     // player the name is longer than what they can see.
-    const nameBudget = Math.floor((width - 420) / 14); // 14px per char at 24px monospace
+    const nameBudget = Math.floor((width - 460) / 16); // Press Start 2P: 16px per char; clears the delete-confirm row
     keep.push(
       this.add
         .text(left + 18, y + 14, truncate(entry.name, nameBudget), {
@@ -386,9 +381,9 @@ export default class TrackSelectScene extends Phaser.Scene {
       );
       keep.push(
         new UiButton(this, {
-          x: place(190),
+          x: place(260),
           y: btnY,
-          width: 190,
+          width: 260,
           height: 54,
           label: 'DELETE FOREVER',
           fontSize: '16px',
