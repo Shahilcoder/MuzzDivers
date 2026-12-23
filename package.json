@@ -7,11 +7,12 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node scripts/sprites.test.js",
+    "test": "node scripts/sprites.test.js && node tests/waves.test.js",
     "sprites": "node scripts/sprites.js",
     "sprites:preview": "node scripts/sprites.js --preview"
   },
   "dependencies": {
+    "@fontsource/press-start-2p": "^5.3.1",
     "phaser": "^4.3.0"
   },
   "devDependencies": {

@@ -14,7 +14,7 @@ import {
   SHOULDER,
   PLAYER_BOB,
   PLAYER_LEAN,
-  TROOPER_PIXEL,
+  PIXEL,
 } from '../assets/sprites.js';
 
 // Shot animation, by ms since the shot: [big flash + hard kick, small flash +
@@ -44,6 +44,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     this.lastFireTime = 0; // timestamp of last shot (for cooldown)
     this.invincibleUntil = 0; // timestamp; while now < this, immune to damage
     this.superMode = false; // when true, move + fire much faster (see CONFIG.superMode)
+    this.pushVx = 0; // recoil / knockback, added on top of stick movement, decays
 
     // The gun arm is its own image so it can rotate to any aim angle while
     // the body plays its run cycle. Drawn just above the body (depth 10).
@@ -146,8 +147,8 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     // The shoulder rides the body frame's bob and lean, so the rifle moves
     // with the stride and the breathing.
     const key = this.texture.key;
-    const leanPx = (PLAYER_LEAN[key] ?? 0) * TROOPER_PIXEL;
-    const bobPx = (PLAYER_BOB[key] ?? 0) * TROOPER_PIXEL;
+    const leanPx = (PLAYER_LEAN[key] ?? 0) * PIXEL;
+    const bobPx = (PLAYER_BOB[key] ?? 0) * PIXEL;
     const shoulder = this.localToWorld(SHOULDER.x + leanPx, SHOULDER.y + bobPx);
 
     const since = time - this.lastFireTime;
@@ -186,7 +187,8 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     const speed =
       CONFIG.player.moveSpeed *
       (this.superMode ? CONFIG.superMode.speedMultiplier : 1);
-    this.setVelocityX(leftStick.x * speed);
+    this.setVelocityX(leftStick.x * speed + this.pushVx);
+    this.pushVx = Math.abs(this.pushVx) < 1 ? 0 : this.pushVx * CONFIG.player.pushDecay;
 
     // Jump: pushing the stick up enough (y is negative when up) while standing.
     const pushingUp = leftStick.y < -CONFIG.player.jumpThreshold;
@@ -220,19 +222,28 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       // bullets draw under the body and rifle, so the first frame is hidden.
       this.setFlipX(Math.cos(this.aimAngle) < 0);
       const shoulder = this.localToWorld(SHOULDER.x, SHOULDER.y);
-      this.bulletPool.fire(shoulder.x, shoulder.y, this.aimAngle);
+      const spread = Phaser.Math.DegToRad(CONFIG.bullet.spreadDeg);
+      this.bulletPool.fire(shoulder.x, shoulder.y, this.aimAngle + Phaser.Math.FloatBetween(-spread, spread));
       this.ejectCasing(shoulder);
-      // Announce the shot so effects (camera shake, future muzzle flash/SFX)
+      // Recoil: a small shove against the aim, only with feet planted.
+      // (Not in super mode: at 6x fire rate it would add up to a slide.)
+      if (this.body.onFloor() && !this.superMode) {
+        this.pushVx -= Math.cos(this.aimAngle) * CONFIG.player.recoil;
+      }
+      // Announce the shot so effects (camera kick, muzzle glow, shake, SFX)
       // can react without Player knowing about them. Sprites are EventEmitters.
-      this.emit('fire');
+      this.emit('fire', shoulder.x, shoulder.y, this.aimAngle);
     }
   }
 
-  // Apply damage unless currently in i-frames. Returns true if the hit landed.
-  takeDamage(amount, time) {
+  // Apply damage unless currently in i-frames, and shove the player away from
+  // world x `fromX` (with a little hop). Returns true if the hit landed.
+  takeDamage(amount, time, fromX = this.x) {
     if (time < this.invincibleUntil) return false;
     this.health = Math.max(0, this.health - amount);
     this.invincibleUntil = time + CONFIG.player.invincibleMs;
+    this.pushVx = (this.x >= fromX ? 1 : -1) * CONFIG.player.knockback;
+    this.setVelocityY(-260);
     return true;
   }
 

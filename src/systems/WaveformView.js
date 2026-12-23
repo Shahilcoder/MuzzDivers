@@ -86,8 +86,8 @@ export default class WaveformView {
       this.rulerLabels.push(
         scene.add
           .text(0, 0, '', {
-            fontFamily: 'monospace',
-            fontSize: '14px',
+            fontFamily: CONFIG.font,
+            fontSize: '8px',
             color: this.ed.rulerTextColor,
           })
           .setOrigin(0, 0)

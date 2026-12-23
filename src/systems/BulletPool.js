@@ -5,46 +5,56 @@
 // collection hitches on mobile. Instead we make CONFIG.bullet.poolSize bullets
 // once, keep them all alive but inactive/invisible, and "fire" simply recycles
 // an idle one. Nothing is ever destroyed mid-game.
+//
+// The player's bullets use the defaults (CONFIG.bullet); the spitters' acid
+// globs are a second pool with their own texture, size and gravity.
 // =============================================================================
 
 import Phaser from 'phaser';
 import { CONFIG } from '../config.js';
 
 export default class BulletPool {
-  constructor(scene) {
+  // opts: { key, poolSize, size, speed, lifespanMs, gravity } — any omitted
+  // field comes from CONFIG.bullet (gravity defaults to off: straight flight).
+  constructor(scene, opts = {}) {
     this.scene = scene;
+    const B = CONFIG.bullet;
+    this.key = opts.key ?? 'bullet';
+    this.speed = opts.speed ?? B.speed;
+    this.lifespanMs = opts.lifespanMs ?? B.lifespanMs;
+    this.gravity = opts.gravity ?? false;
+    const poolSize = opts.poolSize ?? B.poolSize;
+    const size = opts.size ?? B.size;
 
-    // A physics group with gravity disabled — bullets fly straight, no arc.
     this.group = scene.physics.add.group({
-      defaultKey: 'bullet',
-      maxSize: CONFIG.bullet.poolSize,
-      allowGravity: false,
+      defaultKey: this.key,
+      maxSize: poolSize,
+      allowGravity: this.gravity,
     });
 
     // Pre-create the whole pool up front, all parked and disabled.
-    for (let i = 0; i < CONFIG.bullet.poolSize; i++) {
-      const bullet = this.group.create(0, 0, 'bullet');
+    for (let i = 0; i < poolSize; i++) {
+      const bullet = this.group.create(0, 0, this.key);
       bullet.setActive(false).setVisible(false);
-      bullet.body.setAllowGravity(false);
-      // Tracer art is long and thin; keep the hitbox a square, as before.
-      bullet.body.setSize(CONFIG.bullet.size, CONFIG.bullet.size);
+      bullet.body.setAllowGravity(this.gravity);
+      // Tracer art is long and thin; keep the hitbox a square.
+      bullet.body.setSize(size, size);
     }
   }
 
   // Fire a bullet from (x, y) traveling along `angle` (radians).
-  fire(x, y, angle) {
+  fire(x, y, angle, speed = this.speed) {
     // get() hands back the first inactive bullet, or null if all are in flight.
-    const bullet = this.group.get(x, y, 'bullet');
+    const bullet = this.group.get(x, y, this.key);
     if (!bullet) return; // pool exhausted this instant — skip the shot
 
     bullet.setActive(true).setVisible(true);
     bullet.setPosition(x, y);
     bullet.setRotation(angle); // tracer points along its flight
-    bullet.body.setAllowGravity(false);
+    bullet.body.setAllowGravity(this.gravity);
     bullet.body.enable = true;
 
     // Velocity components from the angle.
-    const speed = CONFIG.bullet.speed;
     bullet.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
 
     // Remember when it was fired so update() can expire it.
@@ -67,7 +77,7 @@ export default class BulletPool {
 
     this.group.children.forEach((bullet) => {
       if (!bullet || !bullet.active) return true;
-      const expired = now - bullet.firedAt > CONFIG.bullet.lifespanMs;
+      const expired = now - bullet.firedAt > this.lifespanMs;
       const offScreen = bullet.x < leftEdge || bullet.x > rightEdge;
       if (expired || offScreen) this.recycle(bullet);
       return true;

@@ -177,3 +177,10 @@ export function formatDuration(seconds) {
   const mins = Math.floor(s / 60);
   return `${mins}:${String(s % 60).padStart(2, '0')}`;
 }
+
+// Cut text to maxChars with an ellipsis. The UI font is monospace, so a
+// character count is a reliable width (16px per char at 16px).
+export function truncate(text, maxChars) {
+  if (maxChars < 4 || text.length <= maxChars) return text;
+  return `${text.slice(0, maxChars - 1)}\u2026`;
+}

@@ -25,6 +25,7 @@ import {
   isInAnyWindow,
   nudgeEdge,
   removeWindow,
+  truncate,
 } from '../systems/SuperWindows.js';
 
 const WAVE_TOP = 78;
@@ -114,24 +115,24 @@ export default class TrackEditorScene extends Phaser.Scene {
     const width = this.contentWidth;
 
     this.titleText = this.add.text(left, 18, 'Loading...', {
-      fontFamily: 'monospace',
-      fontSize: '26px',
+      fontFamily: CONFIG.font,
+      fontSize: '16px',
       color: '#e2e8f0',
       fontStyle: 'bold',
     });
 
+    // One line each, truncated: a wrapped line would run into the ruler.
     this.statusText = this.add.text(left, 50, '', {
-      fontFamily: 'monospace',
-      fontSize: '17px',
+      fontFamily: CONFIG.font,
+      fontSize: '16px',
       color: '#94a3b8',
-      wordWrap: { width: width - 280 },
     });
 
     // Same look as the in-game HUD indicator, driven by the same predicate.
     this.superPill = this.add
       .text(left + width, 20, 'SUPER: OFF', {
-        fontFamily: 'monospace',
-        fontSize: '22px',
+        fontFamily: CONFIG.font,
+        fontSize: '16px',
         color: '#ffffff',
         backgroundColor: '#444',
         padding: { x: 12, y: 8 },
@@ -163,16 +164,16 @@ export default class TrackEditorScene extends Phaser.Scene {
     );
 
     this.timeText = this.add.text(left + 316, TRANSPORT_Y + 16, '0:00.0', {
-      fontFamily: 'monospace',
-      fontSize: '24px',
+      fontFamily: CONFIG.font,
+      fontSize: '16px',
       color: '#f472b6',
       fontStyle: 'bold',
     });
 
     this.countText = this.add
       .text(left + width, TRANSPORT_Y + 18, '', {
-        fontFamily: 'monospace',
-        fontSize: '19px',
+        fontFamily: CONFIG.font,
+        fontSize: '16px',
         color: '#94a3b8',
       })
       .setOrigin(1, 0);
@@ -194,21 +195,25 @@ export default class TrackEditorScene extends Phaser.Scene {
     this.panelG.strokeRoundedRect(left, PANEL_Y, width, 130, 10);
 
     this.panelLabel = this.add.text(left + 16, PANEL_Y + 12, 'NO WINDOW SELECTED', {
-      fontFamily: 'monospace',
-      fontSize: '17px',
+      fontFamily: CONFIG.font,
+      fontSize: '16px',
       color: '#64748b',
     });
 
-    this.startText = this.add.text(left + 16, PANEL_Y + 54, 'START --', {
-      fontFamily: 'monospace',
-      fontSize: '23px',
+    // Label over value, so "START 1:23.4" (16px per char) fits left of the
+    // nudge buttons.
+    this.startText = this.add.text(left + 16, PANEL_Y + 50, 'START\n--', {
+      fontFamily: CONFIG.font,
+      fontSize: '16px',
       color: '#e2e8f0',
+      lineSpacing: 8,
     });
 
-    this.endText = this.add.text(left + 380, PANEL_Y + 54, 'END --', {
-      fontFamily: 'monospace',
-      fontSize: '23px',
+    this.endText = this.add.text(left + 380, PANEL_Y + 50, 'END\n--', {
+      fontFamily: CONFIG.font,
+      fontSize: '16px',
       color: '#e2e8f0',
+      lineSpacing: 8,
     });
 
     const nudge = CONFIG.tracks.editor.nudgeSec;
@@ -220,7 +225,7 @@ export default class TrackEditorScene extends Phaser.Scene {
           width: 76,
           height: 54,
           label,
-          fontSize: '19px',
+          fontSize: '16px',
           onTap: () => this.nudge(edge, delta),
         })
       );
@@ -237,7 +242,7 @@ export default class TrackEditorScene extends Phaser.Scene {
         width: 220,
         height: 54,
         label: 'DELETE WINDOW',
-        fontSize: '18px',
+        fontSize: '16px',
         variant: 'danger',
         onTap: () => this.deleteSelected(),
       })
@@ -279,7 +284,7 @@ export default class TrackEditorScene extends Phaser.Scene {
 
   setStatus(message, color = '#94a3b8') {
     if (!this.alive) return;
-    this.statusText.setColor(color).setText(message);
+    this.statusText.setColor(color).setText(truncate(message, Math.floor(this.contentWidth / 16)));
   }
 
   // --- Loading ---------------------------------------------------------------
@@ -303,7 +308,7 @@ export default class TrackEditorScene extends Phaser.Scene {
       return;
     }
     this.record = record;
-    this.titleText.setText(record.name);
+    this.titleText.setText(truncate(record.name, Math.floor((this.contentWidth - 220) / 16))); // clear of the SUPER pill
 
     let descriptor;
     try {
@@ -324,7 +329,7 @@ export default class TrackEditorScene extends Phaser.Scene {
 
     this.buildWaveform();
     this.setStatus(
-      'Drag on the waveform to mark a window. Drag its edges to resize. Tap it to nudge.'
+      'Drag to mark a window, drag its edges to resize, tap it to nudge.'
     );
     this.refreshPanel();
   }
@@ -429,8 +434,8 @@ export default class TrackEditorScene extends Phaser.Scene {
 
     if (!selected) {
       this.panelLabel.setText('NO WINDOW SELECTED — drag on the waveform to make one');
-      this.startText.setText('START  --:--');
-      this.endText.setText('END  --:--');
+      this.startText.setText('START\n--:--');
+      this.endText.setText('END\n--:--');
       [this.startMinus, this.startPlus, this.endMinus, this.endPlus, this.deleteRegionBtn].forEach(
         (b) => b.setEnabled(false)
       );
@@ -441,8 +446,8 @@ export default class TrackEditorScene extends Phaser.Scene {
     this.panelLabel.setText(
       `SELECTED WINDOW  ·  ${length.toFixed(1)}s of super mode`
     );
-    this.startText.setText(`START  ${formatTime(selected.start)}`);
-    this.endText.setText(`END  ${formatTime(selected.end)}`);
+    this.startText.setText(`START\n${formatTime(selected.start)}`);
+    this.endText.setText(`END\n${formatTime(selected.end)}`);
     [this.startMinus, this.startPlus, this.endMinus, this.endPlus, this.deleteRegionBtn].forEach(
       (b) => b.setEnabled(true)
     );

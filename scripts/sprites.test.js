@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { collect, check } from './sprites.js';
 
 const mod = {
-  PIXEL: 3,
-  TROOPER_PIXEL: 2,
+  PIXEL: 2,
   PALETTE: { a: '#ff0000' },
   OK: ['a.', '.a'],
   RAGGED: ['aa', 'a'],

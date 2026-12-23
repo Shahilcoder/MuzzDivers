@@ -15,6 +15,13 @@ import { BUILT_IN_AUDIO, defaultTrackDescriptor } from '../systems/trackSource.j
 import * as SPR from '../assets/sprites.js';
 import { createTileset, createBackdrop, paint } from '../assets/terrainArt.js';
 
+// One-shot effect sheets made with pixelfx (sources in scripts/fx). Each is an
+// atlas whose frames are named '<name> 0', '<name> 1', ...
+const FX = ['bug_death', 'explosion', 'pickup_sparkle'];
+const FX_URLS = import.meta.glob('../assets/fx/*.{png,json}', { eager: true, query: '?url', import: 'default' });
+// Sound effects (Kenney, CC0), one mp3 per CONFIG.sfx key.
+const SFX_URLS = import.meta.glob('../assets/audio/sfx/*.mp3', { eager: true, query: '?url', import: 'default' });
+
 export default class BootScene extends Phaser.Scene {
   constructor() {
     super('BootScene');
@@ -29,12 +36,21 @@ export default class BootScene extends Phaser.Scene {
     // Only the default soundtrack is preloaded, so "just play" is instant. The
     // other built-ins load on demand in ensureTrackAudio() — preloading all of
     // them delays the first screen and pins ~190 MB of decoded PCM on mobile.
+    for (const name of FX) {
+      this.load.atlas(name, FX_URLS[`../assets/fx/${name}.png`], FX_URLS[`../assets/fx/${name}.json`]);
+    }
+
+    for (const key of Object.keys(CONFIG.sfx)) {
+      this.load.audio(key, SFX_URLS[`../assets/audio/sfx/${key}.mp3`]);
+    }
+
     const def = defaultTrackDescriptor();
     this.load.audio(def.key, BUILT_IN_AUDIO[def.id]);
   }
 
   create() {
     this.createPixelSprites();
+    this.createFxAnims();
     this.createPlaceholderTextures();
     // Straight into the track picker rather than the game. The bundled track is
     // row 0 there, so "just play" is still one tap.
@@ -59,11 +75,26 @@ export default class BootScene extends Phaser.Scene {
 
     // Trooper body frames + gun frames: keys come straight from sprites.js.
     for (const [key, art] of Object.entries({ ...SPR.PLAYER_FRAMES, ...SPR.GUN_FRAMES })) {
-      gen(key, art, SPR.TROOPER_PIXEL);
+      gen(key, art);
     }
-    gen('casing', SPR.CASING, SPR.TROOPER_PIXEL);
+    gen('casing', SPR.CASING);
     SPR.BUG_WALK.forEach((f, i) => gen(i === 0 ? 'enemy' : `enemy_walk${i}`, f));
     gen('bullet', SPR.BULLET);
+    // Other bug kinds: numbered frames + their telegraph poses (keys must
+    // match ENEMY_ART in EnemyManager), and the small combat bits.
+    const frames = (name, art) =>
+      art.map((f, i) => {
+        gen(`${name}${i}`, f);
+        return { key: `${name}${i}` };
+      });
+    this.anims.create({ key: 'flyer-fly', frames: frames('flyer', SPR.FLYER), frameRate: 18, repeat: -1 });
+    this.anims.create({ key: 'brute-walk', frames: frames('brute', SPR.BRUTE_WALK), frameRate: 6, repeat: -1 });
+    this.anims.create({ key: 'spitter-walk', frames: frames('spitter', SPR.SPITTER_WALK), frameRate: 6, repeat: -1 });
+    gen('brute_windup', SPR.BRUTE_WINDUP);
+    gen('spitter_spit', SPR.SPITTER_SPIT);
+    gen('glob', SPR.GLOB);
+    gen('splat', SPR.SPLAT);
+    gen('spark', SPR.SPARK);
     gen('eggs', SPR.EGG_NEST);
     for (const key of ['BUSH', 'BONES_SKULL', 'BONES_RIBS', 'BONES_PILE', 'PICKUP']) {
       gen(key.toLowerCase(), SPR[key]);
@@ -82,11 +113,23 @@ export default class BootScene extends Phaser.Scene {
       repeat: -1,
     });
     this.anims.create({
-      key: 'enemy-walk',
+      key: 'walker-walk',
       frames: SPR.BUG_WALK.map((_, i) => ({ key: i === 0 ? 'enemy' : `enemy_walk${i}` })),
       frameRate: 8,
       repeat: -1,
     });
+  }
+
+  // One animation per pixelfx sheet: 'fx-<name>', every frame, 20 fps.
+  createFxAnims() {
+    for (const name of FX) {
+      const count = this.textures.get(name).getFrameNames().length;
+      this.anims.create({
+        key: `fx-${name}`,
+        frames: this.anims.generateFrameNames(name, { prefix: `${name} `, start: 0, end: count - 1 }),
+        frameRate: 20,
+      });
+    }
   }
 
   // Build the remaining shape-drawn textures. Each call draws
@@ -113,6 +156,7 @@ export default class BootScene extends Phaser.Scene {
     gctx.fillStyle = grad;
     gctx.fillRect(0, 0, glowD, glowD);
     glowTex.refresh(); // push the canvas pixels into the GPU texture
+    glowTex.setFilter(Phaser.Textures.FilterMode.LINEAR); // soft glow, exempt from pixelArt
 
     // Joystick base — a translucent ring.
     const baseR = CONFIG.joystick.baseRadius;

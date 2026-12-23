@@ -23,8 +23,10 @@ export default class GameOverScene extends Phaser.Scene {
     super('GameOverScene');
   }
 
+  // data: { score, wave, seconds, kills, bestCombo, pickups } from GameScene.
   init(data) {
     this.finalScore = data.score ?? 0;
+    this.run = data;
   }
 
   create() {
@@ -38,29 +40,45 @@ export default class GameOverScene extends Phaser.Scene {
     const best = Math.max(prevBest, this.finalScore);
     localStorage.setItem(key, String(best));
     const isNewBest = this.finalScore > prevBest && this.finalScore > 0;
+    const wave = this.run.wave ?? 0;
+    const bestWave = Math.max(Number(localStorage.getItem(CONFIG.scoring.bestWaveKey) ?? 0), wave);
+    localStorage.setItem(CONFIG.scoring.bestWaveKey, String(bestWave));
 
     this.add
-      .text(cx, cy - 140, 'GAME OVER', {
-        fontFamily: 'monospace',
-        fontSize: '72px',
+      .text(cx, cy - 200, 'GAME OVER', {
+        fontFamily: CONFIG.font,
+        fontSize: '56px',
         color: '#ef4444',
         fontStyle: 'bold',
       })
       .setOrigin(0.5);
 
     this.add
-      .text(cx, cy - 30, `Score: ${this.finalScore}`, {
-        fontFamily: 'monospace',
-        fontSize: '44px',
+      .text(cx, cy - 115, `SCORE ${this.finalScore}`, {
+        fontFamily: CONFIG.font,
+        fontSize: '32px',
         color: '#ffffff',
       })
       .setOrigin(0.5);
 
     this.add
-      .text(cx, cy + 30, `Best: ${best}${isNewBest ? '  ★ NEW!' : ''}`, {
-        fontFamily: 'monospace',
-        fontSize: '32px',
+      .text(cx, cy - 70, `BEST ${best}  WAVE ${bestWave}${isNewBest ? '  NEW!' : ''}`, {
+        fontFamily: CONFIG.font,
+        fontSize: '24px',
         color: isNewBest ? '#fde047' : '#94a3b8',
+      })
+      .setOrigin(0.5);
+
+    // How the run went: where it ended and what earned the score.
+    const { seconds = 0, kills = 0, bestCombo = 1, pickups = 0 } = this.run;
+    const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    this.add
+      .text(cx, cy - 10, `REACHED WAVE ${wave}   TIME ${time}\n${kills} KILLS   BEST COMBO x${bestCombo}   ${pickups} SUPPLIES`, {
+        fontFamily: CONFIG.font,
+        fontSize: '16px',
+        color: '#cbd5e1',
+        align: 'center',
+        lineSpacing: 14,
       })
       .setOrigin(0.5);
 
@@ -68,9 +86,9 @@ export default class GameOverScene extends Phaser.Scene {
     const track = this.registry.get('activeTrack');
     if (track) {
       this.add
-        .text(cx, cy + 80, `\u266a ${track.name}`, {
-          fontFamily: 'monospace',
-          fontSize: '20px',
+        .text(cx, cy + 60, `\u266a ${track.name}`, {
+          fontFamily: CONFIG.font,
+          fontSize: '16px',
           color: '#64748b',
         })
         .setOrigin(0.5);
@@ -84,7 +102,7 @@ export default class GameOverScene extends Phaser.Scene {
     const retryW = 240;
     const changeW = 320;
     const rowLeft = cx - (retryW + gap + changeW) / 2;
-    const rowY = cy + 130;
+    const rowY = cy + 110;
 
     this.retryBtn = new UiButton(this, {
       x: rowLeft,
@@ -92,7 +110,7 @@ export default class GameOverScene extends Phaser.Scene {
       width: retryW,
       height: 64,
       label: 'RETRY',
-      fontSize: '26px',
+      fontSize: '16px',
       variant: 'accent',
       enabled: false,
       onTap: () => this.scene.start('GameScene'),
@@ -104,7 +122,7 @@ export default class GameOverScene extends Phaser.Scene {
       width: changeW,
       height: 64,
       label: 'CHANGE TRACK',
-      fontSize: '24px',
+      fontSize: '16px',
       enabled: false,
       onTap: () => this.scene.start('TrackSelectScene'),
     });

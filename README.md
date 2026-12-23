@@ -5,12 +5,19 @@ A twin-aim platformer shooter for mobile browsers, built with
 
 Hold out on a hand-built wasteland map: climb slopes, jump up through ledges
 (hold down to drop back through), avoid the toxic sludge pits, and gun down the bugs
-pouring in from both ends with a 360° twin-stick aim. Grab supply cans on the hard-to-
-reach perches. Score = seconds survived + kills + supplies. Best score is saved in your browser.
+pouring in from both ends with a 360° twin-stick aim.
+
+**Endless waves.** Each wave sends more bugs, faster, with a short breather in
+between. The whole cast shows up by wave 4: walkers, flyers that ignore terrain,
+brutes that flash before they charge, and spitters that keep their distance and
+lob acid. Supply cans on the hard-to-reach perches heal you and come back after
+every wave. Score = seconds survived + kills (times your combo, up to x5) +
+supplies + wave bonuses. Best score and best wave are saved in your browser.
 
 **Super mode is driven by the music.** Mark the drops in a track and the player
-gets double speed and a 6x fire rate for exactly those stretches. Bring your own
-song, drag out the windows on its waveform, and it's remembered next time.
+gets double speed and a 6x fire rate for exactly those stretches, and a horde
+pours in to meet it. The HUD counts down to each drop. Bring your own song, drag
+out the windows on its waveform, and it's remembered next time.
 
 ## Run it
 
@@ -67,13 +74,15 @@ src/
   main.js                 Phaser.Game config (scaling, gravity, scene list)
   config.js               ALL tunable constants — start here to rebalance
   scenes/
-    BootScene.js          bakes every texture (one swap-point for art)
+    BootScene.js          bakes every texture, loads effect sheets + sound effects
     TrackSelectScene.js   track list: bundled default, upload, play, edit, delete
     TrackEditorScene.js   waveform editor: preview playback + window authoring
     GameScene.js          orchestrates systems, colliders, scoring, game-over
-    GameOverScene.js      score + best (localStorage), RETRY / CHANGE TRACK
+    GameOverScene.js      score, run breakdown, best score/wave, RETRY / CHANGE TRACK
   assets/
-    sprites.js            pixel-art data: trooper, gun, arachnid, bullet, props
+    sprites.js            pixel-art data: trooper, gun, 4 bug kinds, bullets, props
+    fx/                   pixelfx effect sheets (bug death, explosion, pickup)
+    audio/sfx/            sound effects (Kenney, CC0), one mp3 per CONFIG.sfx key
     terrainArt.js         painted world art: sandstone tiles, sludge, desert sky + mesas
   levels/
     level1.js             the map as ASCII (legend at the top of the file)
@@ -84,8 +93,11 @@ src/
     DesktopControls.js    keyboard/mouse fallback (same shape as a joystick)
     Level.js              tilemap from levels/level1.js: slopes, ledges, acid
     Backdrop.js           parallax sky, planet, mountains
-    EnemyManager.js       pooled enemies: spawn at map ends, chase, hop/climb/drop
-    BulletPool.js         pooled bullets: fire along an angle, recycle off-screen
+    EnemyManager.js       pooled bugs: walker / flyer / brute / spitter behaviours
+    WaveDirector.js       numbered waves: budget, spawn pace, mix, drop hordes
+    Juice.js              combat feedback: shake, hit-stop, sparks, splats, SFX
+    Hud.js                health segments, wave, score, combo, drop countdown
+    BulletPool.js         pooled projectiles (player bullets, spitter acid)
     SuperModeEffects.js   aura/trail/tint/squash juice while super is active
     trackSource.js        the ONE place "bundled track" vs "upload" differs
     TrackStore.js         IndexedDB CRUD for saved tracks + selected-track pointer
@@ -108,10 +120,15 @@ The chosen track lives in Phaser's game-wide **registry**, not in scene init
 data — that's what makes `RETRY` after death replay the same song, since
 `GameOverScene` restarts `GameScene` with no arguments.
 
-## Swapping in real sprites later
+## Editing the art
 
-All placeholder art is generated at runtime in **`src/scenes/BootScene.js`**.
-There is a single clearly-commented `SWAP POINT` there: replace the generated
-textures with `this.load.image('player', 'assets/player.png')` etc., keeping the
-same texture keys (`player`, `enemy`, `bullet`, `ground`). No other file
-references raw art, so nothing else changes.
+Sprites are text in `src/assets/sprites.js` (one char per pixel, mapped through
+`PALETTE`). After editing, `npm run sprites:preview` checks them and writes
+`sprite-preview/sheet.png` (plus a grayscale copy for contrast). The house rules
+are in `.claude/skills/pixel-art/SKILL.md`.
+
+## Credits
+
+- Sound effects: [Kenney](https://kenney.nl) (Sci-fi, Impact and Interface Sounds), CC0.
+- Font: [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) by CodeMan38, SIL Open Font License.
+- Effects made with [pixelfx](https://github.com/patch-gg/pixelfx) (MIT); sources in `scripts/fx`.

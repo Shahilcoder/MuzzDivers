@@ -14,6 +14,9 @@ export const CONFIG = {
   width: 1280,
   height: 720,
   backgroundColor: '#d98a4a', // fallback; the sky is drawn by systems/Backdrop.js
+  // Every text object. A pixel font: keep sizes at multiples of 8 px so its
+  // 8 px grid lands on whole pixels. main.js waits for it before booting.
+  font: '"Press Start 2P", monospace',
 
   // --- Physics ---------------------------------------------------------------
   gravity: 1400, // downward pull (px/s^2). Higher = heavier, snappier falls.
@@ -28,6 +31,9 @@ export const CONFIG = {
     contactDamage: 25, // HP lost per enemy touch
     invincibleMs: 1000, // i-frames after a hit (stops instant death)
     dropMs: 250, // how long "down" lets you fall through a ledge
+    recoil: 35, // px/s pushed back opposite the aim per shot, on the ground (none in super)
+    knockback: 320, // px/s shoved away from the bug that hit you
+    pushDecay: 0.85, // per-frame falloff of recoil/knockback pushes
     // Spawn position comes from the 'P' in the level map.
   },
 
@@ -35,7 +41,8 @@ export const CONFIG = {
   bullet: {
     size: 12,
     speed: 1200, // travel speed (px/s)
-    fireRateMs: 540, // minimum gap between shots (cooldown)
+    fireRateMs: 320, // minimum gap between shots (cooldown)
+    spreadDeg: 3, // random +- spread per shot; a little inaccuracy reads as power
     poolSize: 40, // how many bullets exist in the recycle pool
     lifespanMs: 1500, // auto-recycle after this long in flight
   },
@@ -189,15 +196,83 @@ export const CONFIG = {
     },
   },
 
-  // --- Enemies ---------------------------------------------------------------
-  enemy: {
-    size: 44,
-    speed: 110, // walk speed toward the player (px/s)
-    poolSize: 20,
-    health: 1, // hits to kill
-    spawnIntervalMs: 1200, // time between spawns (alternating L / R spawn points)
-    jumpVelocity: -700, // hop up steps and leap pits
-    leapSpeed: 300, // horizontal speed while airborne from a hop (clears a 3-tile pit)
+  // --- Enemies (per-type stats; behaviour lives in systems/EnemyManager.js) ---
+  // size = hitbox [w, h] in px (the art is drawn bigger than the box). points =
+  // score per kill before the combo multiplier. All bug art faces left.
+  enemies: {
+    poolSize: 40, // bugs alive at once, all types together
+    walker: {
+      hp: 1,
+      speed: 110, // walk speed toward the player (px/s)
+      size: [44, 44],
+      points: 10,
+      jumpVelocity: -700, // hop up steps and leap pits
+      leapSpeed: 300, // horizontal speed while airborne from a hop (clears a 3-tile pit)
+    },
+    flyer: {
+      hp: 1,
+      speed: 150,
+      size: [32, 24],
+      points: 15,
+      wobblePx: 70, // sideways weave as it homes in
+      wobbleMs: 900,
+      hoverAbove: 40, // aims this far above the player's center
+    },
+    brute: {
+      hp: 6,
+      speed: 60,
+      size: [80, 60],
+      points: 40,
+      damage: 35, // contact damage (others use player.contactDamage)
+      knockbackScale: 0.2, // bullets barely shove it
+      jumpVelocity: -720,
+      leapSpeed: 240,
+      chargeRange: 380, // starts a charge when the player is this close, same height
+      windupMs: 450, // telegraph: stops and flashes before charging
+      chargeSpeed: 460,
+      chargeMs: 700,
+      cooldownMs: 2200,
+    },
+    spitter: {
+      hp: 2,
+      speed: 90,
+      size: [52, 44],
+      points: 25,
+      jumpVelocity: -700,
+      leapSpeed: 280,
+      keepDistance: 380, // stops approaching inside this range, backs off under 60% of it
+      range: 720, // spits when the player is within this
+      windupMs: 650, // telegraph: sac glows before the spit
+      cooldownMs: 2600,
+      globSpeed: 640,
+      globDamage: 20,
+    },
+  },
+
+  // --- Waves (owned by systems/WaveDirector.js) ------------------------------
+  waves: {
+    firstBreakMs: 3500, // lead-in before wave 1
+    breakMs: 5000, // breather between waves
+    base: 8, // bugs in wave 1
+    perWave: 4, // + this many per wave
+    spawnStartMs: 1300, // gap between spawns in wave 1
+    spawnStepMs: 90, // ...shrinks by this each wave
+    spawnMinMs: 380, // ...down to this floor
+    superSpawnFactor: 0.5, // spawn gap x this during a music drop (the horde)
+    clearBonus: 50, // score for clearing a wave, x the wave number
+    // Past this wave, each wave adds these fractions to bug hp and speed.
+    scaleFrom: 5,
+    hpPerWave: 0.15,
+    speedPerWave: 0.04,
+    // Which bugs a wave sends: [fromWave, { kind: weight }]. Every type shows
+    // up by wave 4 so players meet the whole cast early.
+    mix: [
+      [1, { walker: 1 }],
+      [2, { walker: 3, flyer: 1 }],
+      [3, { walker: 3, flyer: 2, brute: 1 }],
+      [4, { walker: 3, flyer: 2, brute: 1, spitter: 1 }],
+      [7, { walker: 3, flyer: 3, brute: 2, spitter: 2 }],
+    ],
   },
 
   // --- Level (the map itself is src/levels/level1.js) -----------------------
@@ -206,16 +281,66 @@ export const CONFIG = {
   },
 
   // --- Supply pickups (placed with 'g' in the level map) --------------------
+  // Collected pickups come back at the start of each wave break.
   pickups: {
     points: 25, // score per pickup
-    respawnMs: 20000, // a collected pickup comes back after this long
+    heal: 25, // HP restored per pickup (capped at max health)
   },
 
   // --- Scoring ---------------------------------------------------------------
   scoring: {
-    pointsPerSecond: 1, // score = seconds * this + kills * killPoints + pickup points
-    killPoints: 10,
+    pointsPerSecond: 1, // score = seconds * this + kill points (x combo) + pickups + wave bonuses
+    comboMs: 2000, // a kill within this long of the last one grows the combo
+    comboMax: 5, // combo multiplier cap
     bestScoreKey: 'muzzdivers.bestScore', // localStorage key
+    bestWaveKey: 'muzzdivers.bestWave',
+  },
+
+  // --- Combat feedback ("juice"), owned by src/systems/Juice.js ------------
+  // Shakes are [durationMs, intensity]. Turn any of these down if effects
+  // start hiding the bugs.
+  feel: {
+    shake: {
+      shot: [40, 0.0012],
+      kill: [70, 0.003],
+      hurt: [160, 0.008],
+      big: [220, 0.01], // brute death, lucky explosion, player death
+    },
+    hitFlashMs: 60, // bug flashes white on each hit
+    enemyKnockback: 160, // px/s a bullet shoves a bug (brute resists, see enemies)
+    knockMs: 110, // how long a shoved bug stops steering
+    hitStopMs: 40, // physics freeze on a kill
+    hitStopCooldownMs: 150, // at most one freeze per this long
+    kickPx: 5, // camera jolt against each shot
+    kickDecay: 0.8, // per-frame falloff of the jolt
+    lookAheadPx: 110, // camera leans this far toward the aim
+    lookAheadLerp: 0.06,
+    muzzleDist: 66, // shoulder -> barrel tip, px
+    muzzleGlowMs: 50,
+    muzzleGlowScale: 0.28,
+    muzzleGlowColor: 0xffc46b,
+    bigExplosionChance: 0.33, // share of kills that get the big explosion
+    splatMax: 30, // ground splats kept; the oldest is reused
+    hurtFlashMs: 150,
+    deathTimeScale: 0.3, // slow-motion on death
+    deathMs: 1300, // real time from death to the game-over screen
+  },
+
+  // --- Sound effects (files in src/assets/audio/sfx, loaded by BootScene) ---
+  // volume 0..1, gapMs = min time between two plays, detune = +- cents.
+  sfx: {
+    shot: { volume: 0.35, gapMs: 60, detune: 120 },
+    hit: { volume: 0.4, gapMs: 40, detune: 150 },
+    kill: { volume: 0.5, gapMs: 40, detune: 150 },
+    explode: { volume: 0.6, gapMs: 80, detune: 100 },
+    hurt: { volume: 0.7, gapMs: 200, detune: 50 },
+    death: { volume: 0.8, gapMs: 0, detune: 0 },
+    pickup: { volume: 0.6, gapMs: 50, detune: 0 },
+    charge: { volume: 0.6, gapMs: 200, detune: 80 },
+    spit: { volume: 0.5, gapMs: 100, detune: 120 },
+    waveStart: { volume: 0.6, gapMs: 0, detune: 0 },
+    waveClear: { volume: 0.7, gapMs: 0, detune: 0 },
+    drop: { volume: 0.7, gapMs: 0, detune: 0 },
   },
 
   // --- Virtual joysticks -----------------------------------------------------
