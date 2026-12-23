@@ -49,6 +49,20 @@ export default class Juice {
       })
       .setDepth(13);
 
+    // Armor chips that fly off when the super suit comes apart.
+    this.plates = scene.add
+      .particles(0, 0, 'plate_bit', {
+        emitting: false,
+        lifespan: { min: 400, max: 700 },
+        speed: { min: 120, max: 320 },
+        angle: { min: 200, max: 340 }, // mostly upward
+        gravityY: 1300,
+        rotate: { start: 0, end: 540 },
+        scale: { start: PIXEL / 2 + 0.5, end: PIXEL / 2 },
+        alpha: { start: 1, end: 0 },
+      })
+      .setDepth(13);
+
     // Permanent ichor splats on the ground; the oldest is reused past splatMax.
     this.splats = [];
     this.nextSplat = 0;
@@ -89,14 +103,14 @@ export default class Juice {
     this.scene.sound.play(key, { volume: s.volume, detune: Phaser.Math.Between(-s.detune, s.detune) });
   }
 
-  // The player fired from (x, y) along `angle`.
-  shot(x, y, angle, superMode) {
+  // The player fired from (x, y) along `angle`; the barrel tip is `muzzleDist` out.
+  shot(x, y, angle, superMode, muzzleDist = CONFIG.feel.muzzleDist) {
     const F = CONFIG.feel;
     this.kickX += Math.cos(angle) * F.kickPx; // view jolts against the shot
     this.kickY += Math.sin(angle) * F.kickPx;
     if (!superMode) this.shake(F.shake.shot); // super mode has its own, bigger shake
     this.muzzle
-      .setPosition(x + Math.cos(angle) * F.muzzleDist, y + Math.sin(angle) * F.muzzleDist)
+      .setPosition(x + Math.cos(angle) * muzzleDist, y + Math.sin(angle) * muzzleDist)
       .setVisible(true);
     this.muzzleUntil = this.scene.time.now + F.muzzleGlowMs;
     this.sfx('shot');
@@ -134,6 +148,24 @@ export default class Juice {
     this.playFx('explosion', player.x, player.y);
     this.shake(CONFIG.feel.shake.big, true);
     this.sfx('death');
+  }
+
+  // Super suit locks on (energy burst at the chest) or comes apart (chips fly).
+  suit(player, on) {
+    const fx = CONFIG.superMode.effects;
+    this.shake(fx.suitShake, true);
+    if (on) {
+      this.playFx('suit_burst', player.x, player.y - 6);
+      this.sfx('suitUp');
+    } else {
+      this.plates.explode(10, player.x, player.y - 8);
+      this.sfx('suitDown');
+    }
+  }
+
+  // The gun swapped mid-suit: a small puff of sparks where it sits.
+  gunSwap(x, y) {
+    this.impact(x, y, 6);
   }
 
   pickup(x, y) {

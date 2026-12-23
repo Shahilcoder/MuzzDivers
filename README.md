@@ -16,7 +16,9 @@ supplies + wave bonuses. Best score and best wave are saved in your browser.
 
 **Super mode is driven by the music.** Mark the drops in a track and the player
 gets double speed and a 6x fire rate for exactly those stretches, and a horde
-pours in to meet it. The HUD counts down to each drop. Bring your own song, drag
+pours in to meet it. The gunslinger suits up for it: heavy plates slam on, the
+visor ignites and the rifle unfolds into a rotary machine gun, then it all comes
+apart when the drop ends. (The cape is simulated cloth: `systems/Cape.js`.) The HUD counts down to each drop. Bring your own song, drag
 out the windows on its waveform, and it's remembered next time.
 
 ## Run it
@@ -97,6 +99,7 @@ src/
     WaveDirector.js       numbered waves: budget, spawn pace, mix, drop hordes
     Juice.js              combat feedback: shake, hit-stop, sparks, splats, SFX
     Hud.js                health segments, wave, score, combo, drop countdown
+    Cape.js               Verlet cloth cape, drawn on the art-pixel grid
     BulletPool.js         pooled projectiles (player bullets, spitter acid)
     SuperModeEffects.js   aura/trail/tint/squash juice while super is active
     trackSource.js        the ONE place "bundled track" vs "upload" differs
