@@ -114,15 +114,15 @@ export default class TrackEditorScene extends Phaser.Scene {
     const width = this.contentWidth;
 
     this.titleText = this.add.text(left, 18, 'Loading...', {
-      fontFamily: 'monospace',
-      fontSize: '26px',
+      fontFamily: CONFIG.font,
+      fontSize: '16px',
       color: '#e2e8f0',
       fontStyle: 'bold',
     });
 
     this.statusText = this.add.text(left, 50, '', {
-      fontFamily: 'monospace',
-      fontSize: '17px',
+      fontFamily: CONFIG.font,
+      fontSize: '16px',
       color: '#94a3b8',
       wordWrap: { width: width - 280 },
     });
@@ -130,8 +130,8 @@ export default class TrackEditorScene extends Phaser.Scene {
     // Same look as the in-game HUD indicator, driven by the same predicate.
     this.superPill = this.add
       .text(left + width, 20, 'SUPER: OFF', {
-        fontFamily: 'monospace',
-        fontSize: '22px',
+        fontFamily: CONFIG.font,
+        fontSize: '16px',
         color: '#ffffff',
         backgroundColor: '#444',
         padding: { x: 12, y: 8 },
@@ -163,16 +163,16 @@ export default class TrackEditorScene extends Phaser.Scene {
     );
 
     this.timeText = this.add.text(left + 316, TRANSPORT_Y + 16, '0:00.0', {
-      fontFamily: 'monospace',
-      fontSize: '24px',
+      fontFamily: CONFIG.font,
+      fontSize: '16px',
       color: '#f472b6',
       fontStyle: 'bold',
     });
 
     this.countText = this.add
       .text(left + width, TRANSPORT_Y + 18, '', {
-        fontFamily: 'monospace',
-        fontSize: '19px',
+        fontFamily: CONFIG.font,
+        fontSize: '16px',
         color: '#94a3b8',
       })
       .setOrigin(1, 0);
@@ -194,20 +194,20 @@ export default class TrackEditorScene extends Phaser.Scene {
     this.panelG.strokeRoundedRect(left, PANEL_Y, width, 130, 10);
 
     this.panelLabel = this.add.text(left + 16, PANEL_Y + 12, 'NO WINDOW SELECTED', {
-      fontFamily: 'monospace',
-      fontSize: '17px',
+      fontFamily: CONFIG.font,
+      fontSize: '16px',
       color: '#64748b',
     });
 
     this.startText = this.add.text(left + 16, PANEL_Y + 54, 'START --', {
-      fontFamily: 'monospace',
-      fontSize: '23px',
+      fontFamily: CONFIG.font,
+      fontSize: '16px',
       color: '#e2e8f0',
     });
 
     this.endText = this.add.text(left + 380, PANEL_Y + 54, 'END --', {
-      fontFamily: 'monospace',
-      fontSize: '23px',
+      fontFamily: CONFIG.font,
+      fontSize: '16px',
       color: '#e2e8f0',
     });
 
@@ -220,7 +220,7 @@ export default class TrackEditorScene extends Phaser.Scene {
           width: 76,
           height: 54,
           label,
-          fontSize: '19px',
+          fontSize: '16px',
           onTap: () => this.nudge(edge, delta),
         })
       );
@@ -237,7 +237,7 @@ export default class TrackEditorScene extends Phaser.Scene {
         width: 220,
         height: 54,
         label: 'DELETE WINDOW',
-        fontSize: '18px',
+        fontSize: '16px',
         variant: 'danger',
         onTap: () => this.deleteSelected(),
       })

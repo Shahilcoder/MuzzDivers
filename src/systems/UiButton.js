@@ -16,6 +16,8 @@
 // already expect from every other button they've ever pressed.
 // =============================================================================
 
+import { CONFIG } from '../config.js';
+
 const VARIANTS = {
   primary: { fill: 0x0e7490, fillPressed: 0x155e75, text: '#e0f2fe', border: 0x22d3ee },
   neutral: { fill: 0x334155, fillPressed: 0x1e293b, text: '#cbd5e1', border: 0x475569 },
@@ -44,8 +46,8 @@ export default class UiButton {
     this.g = scene.add.graphics().setScrollFactor(0).setDepth(depth);
     this.text = scene.add
       .text(0, 0, opts.label ?? '', {
-        fontFamily: 'monospace',
-        fontSize: opts.fontSize ?? '22px',
+        fontFamily: CONFIG.font,
+        fontSize: opts.fontSize ?? '16px',
         color: this.style.text,
         fontStyle: 'bold',
         align: 'center',

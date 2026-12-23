@@ -18,6 +18,9 @@ import Level from '../systems/Level.js';
 import Backdrop from '../systems/Backdrop.js';
 import EnemyManager from '../systems/EnemyManager.js';
 import SuperModeEffects from '../systems/SuperModeEffects.js';
+import Juice from '../systems/Juice.js';
+import WaveDirector from '../systems/WaveDirector.js';
+import Hud from '../systems/Hud.js';
 import { defaultTrackDescriptor } from '../systems/trackSource.js';
 
 export default class GameScene extends Phaser.Scene {
@@ -26,6 +29,11 @@ export default class GameScene extends Phaser.Scene {
   }
 
   create() {
+    // The death slow-motion scales these; a restart must start at full speed.
+    this.time.timeScale = 1;
+    this.tweens.timeScale = 1;
+    this.physics.world.timeScale = 1;
+
     // --- Level (finite hand-built map) -----------------------------------
     this.level = new Level(this);
     this.physics.world.setBounds(0, 0, this.level.width, this.level.height);
@@ -44,7 +52,12 @@ export default class GameScene extends Phaser.Scene {
     // Visual "juice" for super mode. Owns the aura/trail/tint/squash + camera
     // shake; the player emits 'fire' each shot so shake can react.
     this.superFx = new SuperModeEffects(this, this.player);
-    this.player.on('fire', () => this.superFx.onFire());
+    // Combat feedback: camera kick/look-ahead, shake, sparks, splats, SFX.
+    this.juice = new Juice(this, this.level);
+    this.player.on('fire', (x, y, angle) => {
+      this.superFx.onFire();
+      this.juice.shot(x, y, angle, this.superMode);
+    });
 
     // --- Touch controls --------------------------------------------------
     // CRITICAL multi-touch step: by default Phaser tracks one pointer. Adding a
@@ -68,23 +81,51 @@ export default class GameScene extends Phaser.Scene {
       height: this.scale.height,
     });
 
-    // --- Enemies ---------------------------------------------------------
-    this.enemies = new EnemyManager(this, this.level);
+    // --- Enemies + waves -------------------------------------------------
+    // Spitters' acid: a second projectile pool that arcs under gravity.
+    this.globs = new BulletPool(this, { key: 'glob', poolSize: 16, size: 12, gravity: true, lifespanMs: 3000 });
+    this.enemies = new EnemyManager(this, this.level, this.globs);
+    this.waves = new WaveDirector(this, this.enemies, this.level.spawns);
     this.kills = 0;
+    this.killScore = 0; // kill points (per bug kind)
+    this.waveBonus = 0; // wave-clear bonuses
 
     // --- Colliders / overlaps -------------------------------------------
     // level.process handles slopes and drop-through ledges.
     const layer = this.level.layer;
     this.physics.add.collider(this.player, layer, null, this.level.process);
-    this.physics.add.collider(this.enemies.group, layer, null, this.level.process);
+    this.physics.add.collider(
+      this.enemies.group,
+      layer,
+      null,
+      (enemy, tile) => this.enemies.collidesWithTerrain(enemy) && this.level.process(enemy, tile)
+    );
 
     // Bullets stop on rock (fly through ledges, and the air above slopes).
     this.physics.add.overlap(
       this.bulletPool.group,
       layer,
-      (bullet) => this.bulletPool.recycle(bullet),
+      (bullet) => {
+        this.juice.impact(bullet.x, bullet.y);
+        this.bulletPool.recycle(bullet);
+      },
       (bullet) => bullet.active && this.level.isSolidAt(bullet.x, bullet.y)
     );
+    this.physics.add.overlap(
+      this.globs.group,
+      layer,
+      (glob) => {
+        this.juice.impact(glob.x, glob.y, 3);
+        this.globs.recycle(glob);
+      },
+      (glob) => glob.active && this.level.isSolidAt(glob.x, glob.y)
+    );
+    this.physics.add.overlap(this.player, this.globs.group, (player, glob) => {
+      if (!glob.active || this.isGameOver) return;
+      this.globs.recycle(glob);
+      if (player.takeDamage(CONFIG.enemies.spitter.globDamage, this.time.now, glob.x)) this.juice.playerHurt();
+      if (player.isDead()) this.endGame();
+    });
 
     // Bullet hits enemy → damage enemy, recycle bullet, count the kill.
     this.physics.add.overlap(
@@ -92,8 +133,14 @@ export default class GameScene extends Phaser.Scene {
       this.enemies.group,
       (bullet, enemy) => {
         if (!bullet.active || !enemy.active) return;
+        const angle = bullet.rotation; // set to the flight angle on fire
         this.bulletPool.recycle(bullet);
-        if (this.enemies.damage(enemy, 1)) this.kills += 1;
+        if (this.enemies.damage(enemy, 1, angle)) {
+          this.registerKill(enemy.stats.points);
+          this.juice.enemyKilled(enemy, this.superMode);
+        } else {
+          this.juice.enemyHit(enemy);
+        }
       }
     );
 
@@ -102,8 +149,8 @@ export default class GameScene extends Phaser.Scene {
       this.player,
       this.enemies.group,
       (player, enemy) => {
-        if (!enemy.active) return;
-        player.takeDamage(CONFIG.player.contactDamage, this.time.now);
+        if (!enemy.active || this.isGameOver) return;
+        if (player.takeDamage(this.enemies.contactDamage(enemy), this.time.now, enemy.x)) this.juice.playerHurt();
         if (player.isDead()) this.endGame();
       }
     );
@@ -150,9 +197,27 @@ export default class GameScene extends Phaser.Scene {
       }
       // Custom scene-event / scale listeners survive a restart; drop them so
       // RETRY doesn't stack another handler each run.
-      this.events.off('enemy-spawn');
+      for (const e of ['enemy-spawn', 'enemy-windup', 'enemy-spit', 'wave-break', 'wave-start', 'wave-clear']) {
+        this.events.off(e);
+      }
       this.scale.off('resize', this.layoutUI, this);
     });
+
+    // --- Wave + bug events -> score, pickups, sounds ----------------------
+    this.events.on('wave-start', (wave) => {
+      this.juice.sfx('waveStart');
+      this.hud.showBanner(`WAVE ${wave}`);
+      this.hud.dismissHint();
+    });
+    this.events.on('wave-clear', (wave, bonus) => {
+      this.waveBonus += bonus;
+      this.juice.sfx('waveClear');
+      this.hud.showBanner(`WAVE ${wave} CLEAR +${bonus}`, '#4ade80');
+      // A fresh set of supplies for the breather.
+      for (const p of this.pickups.getChildren()) if (!p.active) p.enableBody(false, 0, 0, true, true);
+    });
+    this.events.on('enemy-windup', (kind) => kind === 'brute' && this.juice.sfx('charge'));
+    this.events.on('enemy-spit', () => this.juice.sfx('spit'));
 
     // --- Scoring + HUD ---------------------------------------------------
     this.isGameOver = false;
@@ -160,7 +225,11 @@ export default class GameScene extends Phaser.Scene {
     // Seconds survived = summed frame deltas, so menu time and time spent in a
     // hidden tab (game frozen) never count toward the score.
     this.elapsed = 0;
-    this.createHUD();
+    this.combo = 1; // kill multiplier, grows with kills inside scoring.comboMs
+    this.bestCombo = 1;
+    this.lastKillAt = -Infinity;
+    this.pickupsTaken = 0;
+    this.hud = new Hud(this);
 
     // Re-anchor HUD + joystick zones whenever the canvas is resized (window
     // resize on desktop, phone rotation). setGameSize in main.js fires this.
@@ -196,7 +265,7 @@ export default class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.player, this.pickups, (player, pickup) => this.collectPickup(pickup));
 
     // Egg nests sit on the spawn points; the matching nest wobbles whenever a
-    // bug comes out of it (EnemyManager emits 'enemy-spawn' with the index).
+    // bug comes out of it (WaveDirector emits 'enemy-spawn' with the index).
     this.nests = this.level.spawns.map(({ x, y }) =>
       this.add.image(x, y + ts / 2 + 4, 'eggs').setOrigin(0.5, 1).setDepth(-1)
     );
@@ -208,18 +277,20 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
-  // Bank a pickup's points, hide it, and bring it back after respawnMs.
+  // Bank a pickup's points and heal; it comes back at the next wave clear.
   collectPickup(pickup) {
     pickup.disableBody(true, true);
     this.pickupBonus += CONFIG.pickups.points;
+    this.pickupsTaken += 1;
+    this.player.health = Math.min(this.player.maxHealth, this.player.health + CONFIG.pickups.heal);
+    this.juice.pickup(pickup.x, pickup.y);
 
     const pop = this.add
-      .text(pickup.x, pickup.y, `+${CONFIG.pickups.points}`, { fontFamily: 'monospace', fontSize: '22px', color: '#fde047', fontStyle: 'bold' })
+      .text(pickup.x, pickup.y, `+${CONFIG.pickups.points}`, { fontFamily: CONFIG.font, fontSize: '16px', color: '#fde047', fontStyle: 'bold' })
       .setOrigin(0.5)
       .setDepth(20);
     this.tweens.add({ targets: pop, y: pickup.y - 50, alpha: 0, duration: 700, onComplete: () => pop.destroy() });
 
-    this.time.delayedCall(CONFIG.pickups.respawnMs, () => pickup.enableBody(false, 0, 0, true, true));
   }
 
   // Re-position the size-dependent UI after the canvas dimensions change.
@@ -228,8 +299,7 @@ export default class GameScene extends Phaser.Scene {
   layoutUI(gameSize) {
     // Re-anchor the right-edge HUD to the new width and resize both joystick
     // zones so the left/right halves still split the new width.
-    this.scoreText.x = gameSize.width - 24;
-    this.superBtn.x = gameSize.width - 24;
+    this.hud.layout(gameSize.width, gameSize.height);
     const halfW = gameSize.width / 2;
     this.backdrop.resize(gameSize.width);
 
@@ -248,48 +318,6 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
-  // Build the heads-up display: a health bar (top-left) and score (top-right).
-  // Everything is pinned to the camera with scrollFactor 0 so it never scrolls.
-  createHUD() {
-    // Graphics object we redraw each frame for the health bar.
-    this.healthBar = this.add.graphics().setScrollFactor(0).setDepth(900);
-
-    this.add
-      .text(24, 18, 'HEALTH', {
-        fontFamily: 'monospace',
-        fontSize: '18px',
-        color: '#cbd5e1',
-      })
-      .setScrollFactor(0)
-      .setDepth(901);
-
-    this.scoreText = this.add
-      .text(this.scale.width - 24, 22, 'SCORE 0', {
-        fontFamily: 'monospace',
-        fontSize: '30px',
-        color: '#fde047',
-        fontStyle: 'bold',
-      })
-      .setOrigin(1, 0) // right-aligned
-      .setScrollFactor(0)
-      .setDepth(901);
-
-    // Super mode indicator — top-right, tucked below the score text. Display
-    // only (no interactivity): the music decides when super mode is on, so this
-    // just reflects that state. Green while active, grey while off.
-    this.superBtn = this.add
-      .text(this.scale.width - 24, 62, 'SUPER: OFF', {
-        fontFamily: 'monospace',
-        fontSize: '24px',
-        color: '#ffffff',
-        backgroundColor: '#444',
-        padding: { x: 12, y: 8 },
-      })
-      .setOrigin(1, 0) // top-right, below the score
-      .setScrollFactor(0) // pin to camera
-      .setDepth(1002); // above HUD/joysticks
-  }
-
   // Single sync point for super mode. Idempotent: only touches state when the
   // value actually changes, so it's safe to call every frame from update().
   // Sets the flag, mirrors it onto the player, ramps the visual effects, and
@@ -300,9 +328,24 @@ export default class GameScene extends Phaser.Scene {
     this.player.superMode = active;
 
     this.superFx.setActive(active); // ramp the aura/trail/tint in/out to match
+    if (active && !this.isGameOver) this.juice.sfx('drop');
+  }
 
-    this.superBtn.setText(`SUPER: ${active ? 'ON' : 'OFF'}`);
-    this.superBtn.setBackgroundColor(active ? '#16a34a' : '#444');
+  // Seconds until the next super window opens (0 if none is coming).
+  dropIn(seconds) {
+    const next = this.superWindows.find((w) => w.start > seconds);
+    return next ? next.start - seconds : 0;
+  }
+
+  // Count a kill: the combo grows if it came soon enough after the last one,
+  // and multiplies the kill's points.
+  registerKill(points) {
+    const now = this.time.now;
+    this.combo = now - this.lastKillAt <= CONFIG.scoring.comboMs ? Math.min(CONFIG.scoring.comboMax, this.combo + 1) : 1;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    this.lastKillAt = now;
+    this.kills += 1;
+    this.killScore += points * this.combo;
   }
 
   // Given the current playback position (seconds), decide whether we are inside
@@ -320,42 +363,37 @@ export default class GameScene extends Phaser.Scene {
     const seconds = Math.floor(this.elapsed / 1000);
     return (
       seconds * CONFIG.scoring.pointsPerSecond +
-      this.kills * CONFIG.scoring.killPoints +
-      this.pickupBonus
+      this.killScore +
+      this.pickupBonus +
+      this.waveBonus
     );
   }
 
-  // Redraw the health bar and refresh the score text.
+  // Hand the HUD this frame's numbers.
   updateHUD() {
-    const x = 24;
-    const y = 44;
-    const w = 260;
-    const h = 26;
-    const ratio = Phaser.Math.Clamp(
-      this.player.health / this.player.maxHealth,
-      0,
-      1
-    );
-
-    // Color goes green → yellow → red as health drops.
-    let color = 0x22c55e;
-    if (ratio < 0.3) color = 0xef4444;
-    else if (ratio < 0.6) color = 0xfacc15;
-
-    this.healthBar.clear();
-    this.healthBar.fillStyle(0x000000, 0.5); // track
-    this.healthBar.fillRoundedRect(x, y, w, h, 6);
-    if (ratio > 0) {
-      this.healthBar.fillStyle(color, 1); // fill
-      this.healthBar.fillRoundedRect(x, y, w * ratio, h, 6);
-    }
-    this.healthBar.lineStyle(2, 0xffffff, 0.5);
-    this.healthBar.strokeRoundedRect(x, y, w, h, 6);
-
-    this.scoreText.setText(`SCORE ${this.computeScore()}`);
+    if (this.time.now - this.lastKillAt > CONFIG.scoring.comboMs) this.combo = 1;
+    const w = this.waves;
+    const seek = this.music.seek;
+    const dropIn = this.dropIn(seek);
+    this.hud.update({
+      health: this.player.health,
+      maxHealth: this.player.maxHealth,
+      score: this.computeScore(),
+      wave: w.state === 'break' ? w.wave + 1 : w.wave,
+      remaining: w.remaining(),
+      breakLeftMs: w.state === 'break' ? w.stateUntil - this.time.now : 0,
+      combo: this.combo,
+      dropIn: seek > 0 && dropIn <= 3 ? dropIn : 0,
+      superMode: this.superMode,
+    });
   }
 
   update(time, delta) {
+    // Dying: the world plays out in slow motion, nothing takes input.
+    if (this.isGameOver) {
+      this.backdrop.update(this.cameras.main);
+      return;
+    }
     this.elapsed += delta;
 
     // 1. Read inputs. Touch wins when a thumb is on the stick; otherwise fall
@@ -367,13 +405,18 @@ export default class GameScene extends Phaser.Scene {
       ? this.rightStick.vector
       : this.desktop.getRightStick(this.player);
 
+    if (leftStick.x || leftStick.y || rightStick.isActive) this.hud.dismissHint();
+
     // 2. Drive the player, then update its super-mode look (needs current
     //    position/velocity, so it runs right after the player moves).
     this.player.update(time, leftStick, rightStick);
     this.superFx.update(time);
+    this.juice.update(this.player, rightStick.isActive);
 
-    // 3. Spawn/steer/recycle enemies.
+    // 3. Waves spawn bugs; bugs steer (and spit).
+    this.waves.update(time, this.superMode);
     this.enemies.update(time, this.player);
+    this.globs.update(this.cameras.main.scrollX);
 
     // 4. Recycle spent bullets; scroll the parallax backdrop.
     this.bulletPool.update(this.cameras.main.scrollX);
@@ -393,11 +436,37 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
-  // End the run and hand the final score to the game-over screen.
+  // End the run: the trooper bursts, the world drops into slow motion and the
+  // music sags, then the game-over screen gets the final score.
   endGame() {
     if (this.isGameOver) return;
     this.isGameOver = true;
-    this.music?.stop();
-    this.scene.start('GameOverScene', { score: this.computeScore() });
+    const F = CONFIG.feel;
+    const stats = {
+      score: this.computeScore(),
+      wave: this.waves.wave,
+      seconds: Math.floor(this.elapsed / 1000),
+      kills: this.kills,
+      bestCombo: this.bestCombo,
+      pickups: this.pickupsTaken,
+    };
+
+    this.updateHUD(); // update() stops now; show the emptied health bar
+    this.juice.playerDeath(this.player);
+    this.player.setVisible(false).setVelocity(0, 0);
+    this.player.body.enable = false;
+    this.player.gun.setVisible(false);
+    this.setSuperMode(false);
+
+    this.time.timeScale = F.deathTimeScale;
+    this.tweens.timeScale = F.deathTimeScale;
+    this.physics.world.timeScale = 1 / F.deathTimeScale; // Arcade: higher = slower
+    this.music?.setRate(0.6);
+
+    // Clock delays run on scaled time, so scale the wait to get deathMs real.
+    this.time.delayedCall(F.deathMs * F.deathTimeScale, () => {
+      this.music?.stop();
+      this.scene.start('GameOverScene', stats);
+    });
   }
 }

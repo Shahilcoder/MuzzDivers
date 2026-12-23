@@ -82,8 +82,8 @@ export default class TrackSelectScene extends Phaser.Scene {
 
     this.titleText = this.add
       .text(cx, 40, 'CHOOSE A TRACK', {
-        fontFamily: 'monospace',
-        fontSize: '46px',
+        fontFamily: CONFIG.font,
+        fontSize: '32px',
         color: '#22d3ee',
         fontStyle: 'bold',
       })
@@ -91,16 +91,16 @@ export default class TrackSelectScene extends Phaser.Scene {
 
     this.hintText = this.add
       .text(cx, 96, 'Super mode fires during the windows you mark on a track.', {
-        fontFamily: 'monospace',
-        fontSize: '18px',
+        fontFamily: CONFIG.font,
+        fontSize: '16px',
         color: '#94a3b8',
       })
       .setOrigin(0.5, 0);
 
     this.statusText = this.add
       .text(cx, this.scale.height - 52, '', {
-        fontFamily: 'monospace',
-        fontSize: '18px',
+        fontFamily: CONFIG.font,
+        fontSize: '16px',
         color: '#fde047',
         align: 'center',
         wordWrap: { width: this.contentWidth },
@@ -122,8 +122,8 @@ export default class TrackSelectScene extends Phaser.Scene {
 
     this.pageText = this.add
       .text(cx, listBottom + 22, '', {
-        fontFamily: 'monospace',
-        fontSize: '18px',
+        fontFamily: CONFIG.font,
+        fontSize: '16px',
         color: '#64748b',
       })
       .setOrigin(0.5, 0);
@@ -336,8 +336,8 @@ export default class TrackSelectScene extends Phaser.Scene {
     keep.push(
       this.add
         .text(left + 18, y + 14, truncate(entry.name, nameBudget), {
-          fontFamily: 'monospace',
-          fontSize: '24px',
+          fontFamily: CONFIG.font,
+          fontSize: '16px',
           color: '#e2e8f0',
         })
         .setDepth(5)
@@ -350,7 +350,7 @@ export default class TrackSelectScene extends Phaser.Scene {
     keep.push(
       this.add
         .text(left + 18, y + 50, meta, {
-          fontFamily: 'monospace',
+          fontFamily: CONFIG.font,
           fontSize: '16px',
           color: isSelected ? '#7dd3fc' : '#94a3b8',
         })
@@ -391,7 +391,7 @@ export default class TrackSelectScene extends Phaser.Scene {
           width: 190,
           height: 54,
           label: 'DELETE FOREVER',
-          fontSize: '17px',
+          fontSize: '16px',
           variant: 'danger',
           depth: 6,
           onTap: () => this.deleteTrack(entry),
@@ -408,7 +408,7 @@ export default class TrackSelectScene extends Phaser.Scene {
           width: 110,
           height: 54,
           label: 'DELETE',
-          fontSize: '18px',
+          fontSize: '16px',
           variant: 'danger',
           depth: 6,
           onTap: () => {
@@ -424,7 +424,7 @@ export default class TrackSelectScene extends Phaser.Scene {
           width: 110,
           height: 54,
           label: 'EDIT',
-          fontSize: '18px',
+          fontSize: '16px',
           depth: 6,
           onTap: () => this.editTrack(entry),
         })
