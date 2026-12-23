@@ -21,6 +21,7 @@ import SuperModeEffects from '../systems/SuperModeEffects.js';
 import Juice from '../systems/Juice.js';
 import WaveDirector from '../systems/WaveDirector.js';
 import Hud from '../systems/Hud.js';
+import Cape from '../systems/Cape.js';
 import { defaultTrackDescriptor } from '../systems/trackSource.js';
 
 export default class GameScene extends Phaser.Scene {
@@ -54,10 +55,14 @@ export default class GameScene extends Phaser.Scene {
     this.superFx = new SuperModeEffects(this, this.player);
     // Combat feedback: camera kick/look-ahead, shake, sparks, splats, SFX.
     this.juice = new Juice(this, this.level);
-    this.player.on('fire', (x, y, angle) => {
+    this.player.on('fire', (x, y, angle, muzzleDist) => {
       this.superFx.onFire();
-      this.juice.shot(x, y, angle, this.superMode);
+      this.juice.shot(x, y, angle, this.superMode, muzzleDist);
     });
+    this.player.on('suit', (on) => this.juice.suit(this.player, on));
+    this.player.on('gunswap', () => this.juice.gunSwap(this.player.gun.x, this.player.gun.y));
+    // Cloth cape behind the body, simulated each frame after the player moves.
+    this.cape = new Cape(this, this.player);
 
     // --- Touch controls --------------------------------------------------
     // CRITICAL multi-touch step: by default Phaser tracks one pointer. Adding a
@@ -327,7 +332,8 @@ export default class GameScene extends Phaser.Scene {
     this.superMode = active;
     this.player.superMode = active;
 
-    this.superFx.setActive(active); // ramp the aura/trail/tint in/out to match
+    this.superFx.setActive(active); // ramp the aura/trail in/out to match
+    if (!this.isGameOver) this.player.suit(active); // armor + gun transform
     if (active && !this.isGameOver) this.juice.sfx('drop');
   }
 
@@ -412,6 +418,7 @@ export default class GameScene extends Phaser.Scene {
     this.player.update(time, leftStick, rightStick);
     this.superFx.update(time);
     this.juice.update(this.player, rightStick.isActive);
+    this.cape.update(time, delta);
 
     // 3. Waves spawn bugs; bugs steer (and spit).
     this.waves.update(time, this.superMode);
@@ -456,6 +463,7 @@ export default class GameScene extends Phaser.Scene {
     this.player.setVisible(false).setVelocity(0, 0);
     this.player.body.enable = false;
     this.player.gun.setVisible(false);
+    this.cape.setVisible(false);
     this.setSuperMode(false);
 
     this.time.timeScale = F.deathTimeScale;

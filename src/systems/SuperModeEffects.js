@@ -2,7 +2,7 @@
 // SuperModeEffects.js — owns the entire "powered-up" LOOK.
 //
 // Player.js stays about gameplay; this module reads the player each frame and
-// mutates its appearance (tint, scale) plus draws the aura + afterimage trail
+// mutates its appearance (squash scale) plus draws the aura + afterimage trail
 // and shakes the camera on fire. Everything is driven by a single `intensity`
 // (0 = off, 1 = fully super) that ramps on toggle, so effects scale together
 // and the off-state restores the plain player cleanly.
@@ -14,7 +14,6 @@
 import Phaser from 'phaser';
 import { CONFIG } from '../config.js';
 
-const Color = Phaser.Display.Color;
 
 export default class SuperModeEffects {
   constructor(scene, player) {
@@ -52,10 +51,6 @@ export default class SuperModeEffects {
         .setVisible(false);
       this.trail.push(ghost);
     }
-
-    // --- Tint pulse colors (kept as Color objects for interpolation) -----
-    this.colorFrom = Color.IntegerToColor(fx.tintFrom);
-    this.colorTo = Color.IntegerToColor(fx.tintTo);
 
     // The breathe oscillator runs forever; it only becomes visible when
     // intensity > 0 multiplies it in.
@@ -99,8 +94,9 @@ export default class SuperModeEffects {
     // Fully off: nothing to draw; deactivateFully() already cleaned up.
     if (this.intensity <= 0.001 && !this.active) return;
 
+    // No body tint: it would wash out the armor. The super sprite set (suit-up
+    // in Player.suit) carries the glow instead.
     this.updateAura();
-    this.updateTint();
     this.applyDeform();
     this.maybeSpawnTrail(time);
   }
@@ -115,21 +111,6 @@ export default class SuperModeEffects {
     a.setScale(this.auraBaseScale * pulseScale * (0.6 + 0.4 * this.intensity));
     const pulseAlpha = 0.8 + 0.2 * this.pulse;
     a.setAlpha(fx.auraAlpha * this.intensity * pulseAlpha);
-  }
-
-  updateTint() {
-    // Breathe between the two cyans, then blend from "no tint" (white) up to
-    // that color by intensity — so a partial ramp is a partial tint.
-    const pulseCol = Color.Interpolate.ColorWithColor(
-      this.colorFrom,
-      this.colorTo,
-      100,
-      this.pulse * 100
-    );
-    const r = Phaser.Math.Linear(255, pulseCol.r, this.intensity);
-    const g = Phaser.Math.Linear(255, pulseCol.g, this.intensity);
-    const b = Phaser.Math.Linear(255, pulseCol.b, this.intensity);
-    this.player.setTint(Color.GetColor(r, g, b));
   }
 
   // Squash & stretch: deform the sprite based on how it's moving. This is the

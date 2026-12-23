@@ -11,6 +11,9 @@ import Phaser from 'phaser';
 import { CONFIG } from '../config.js';
 import {
   GUN_ORIGIN,
+  GUN_ORIGIN_SUPER,
+  GUN_MUZZLE,
+  GUN_MUZZLE_SUPER,
   SHOULDER,
   PLAYER_BOB,
   PLAYER_LEAN,
@@ -20,8 +23,13 @@ import {
 // Shot animation, by ms since the shot: [big flash + hard kick, small flash +
 // settling kick], then back to the plain gun.
 const FIRE_STAGE_MS = [45, 90];
-const FIRE_STAGE_TEX = ['player_gunFire0', 'player_gunFire1', 'player_gun'];
 const FIRE_KICK_PX = [4, 2, 0];
+// The two guns: the rifle, and the rotary machine gun of the super suit.
+// tex = textures per fire stage; muzzle = art px from the pivot to the barrel tip.
+const GUNS = {
+  '': { tex: ['player_gunFire0', 'player_gunFire1', 'player_gun'], origin: GUN_ORIGIN, muzzle: GUN_MUZZLE },
+  _super: { tex: ['player_mgFire0', 'player_mgFire1', 'player_mg'], origin: GUN_ORIGIN_SUPER, muzzle: GUN_MUZZLE_SUPER },
+};
 const LOW_READY = 0.35; // rad the rifle dips when not aiming
 
 export default class Player extends Phaser.Physics.Arcade.Sprite {
@@ -45,6 +53,12 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     this.invincibleUntil = 0; // timestamp; while now < this, immune to damage
     this.superMode = false; // when true, move + fire much faster (see CONFIG.superMode)
     this.pushVx = 0; // recoil / knockback, added on top of stick movement, decays
+    // Look: '' = gunslinger, '_super' = the bulky super suit. Suffixes the body
+    // textures/animations (armor) and picks the gun (gunSet). suit() swaps them.
+    this.armor = '';
+    this.gunSet = '';
+    this.suitUntil = 0; // while now < this, the suit-up/down animation owns the body
+    this.suitTimers = [];
 
     // The gun arm is its own image so it can rotate to any aim angle while
     // the body plays its run cycle. Drawn just above the body (depth 10).
@@ -118,22 +132,26 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     if (rightStick.isActive) this.setFlipX(Math.cos(this.aimAngle) < 0);
     else if (moving) this.setFlipX(vx < 0);
 
-    if (!this.body.onFloor()) {
+    const suffix = this.armor;
+    if (time < this.suitUntil) {
+      // Suiting up / down: the transformation frames play out untouched.
+    } else if (!this.body.onFloor()) {
       this.stop();
-      this.setTexture(this.body.velocity.y < 0 ? 'player_jump' : 'player_fall');
+      this.setTexture((this.body.velocity.y < 0 ? 'player_jump' : 'player_fall') + suffix);
     } else if (moving) {
       // Backing up while aiming forward: play the stride in reverse so the
       // legs step backwards instead of moonwalking.
       const backward = vx < 0 !== this.flipX;
+      const run = 'player-run' + suffix;
       const a = this.anims;
-      if (!a.isPlaying || a.currentAnim?.key !== 'player-run' || a.inReverse !== backward) {
-        if (backward) this.playReverse('player-run');
-        else this.play('player-run');
+      if (!a.isPlaying || a.currentAnim?.key !== run || a.inReverse !== backward) {
+        if (backward) this.playReverse(run);
+        else this.play(run);
       }
       // Legs keep pace with ground speed (super mode sprints).
       a.timeScale = Math.max(0.6, Math.abs(vx) / CONFIG.player.moveSpeed);
     } else {
-      this.play('player-idle', true);
+      this.play('player-idle' + suffix, true);
       this.anims.timeScale = 1;
     }
 
@@ -146,7 +164,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
 
     // The shoulder rides the body frame's bob and lean, so the rifle moves
     // with the stride and the breathing.
-    const key = this.texture.key;
+    const key = this.texture.key.replace('_super', ''); // both suits share one rig
     const leanPx = (PLAYER_LEAN[key] ?? 0) * PIXEL;
     const bobPx = (PLAYER_BOB[key] ?? 0) * PIXEL;
     const shoulder = this.localToWorld(SHOULDER.x + leanPx, SHOULDER.y + bobPx);
@@ -155,8 +173,10 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     const stage = since < FIRE_STAGE_MS[0] ? 0 : since < FIRE_STAGE_MS[1] ? 1 : 2;
     const kick = FIRE_KICK_PX[stage];
 
+    const gun = GUNS[this.gunSet];
     this.gun
-      .setTexture(FIRE_STAGE_TEX[stage])
+      .setTexture(gun.tex[stage])
+      .setOrigin(gun.origin.x, gun.origin.y)
       .setPosition(shoulder.x - Math.cos(angle) * kick, shoulder.y - Math.sin(angle) * kick)
       .setRotation(angle)
       .setAlpha(this.alpha)
@@ -164,10 +184,32 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       // Negative scale mirrors around the origin (the shoulder); setFlipY
       // would mirror around the texture's center and lift the gun into the face.
       .setScale(this.scaleX, Math.cos(angle) < 0 ? -this.scaleY : this.scaleY);
+  }
 
-    // Mirror the super-mode tint pulse onto the gun.
-    if (this.isTinted) this.gun.setTint(this.tintTopLeft);
-    else this.gun.clearTint();
+  // World px from the gun's pivot to its barrel tip (muzzle glow placement).
+  get muzzleDist() {
+    return GUNS[this.gunSet].muzzle * PIXEL;
+  }
+
+  // Suit up (on) or down (off) over superMode.effects.suitMs: the body plays
+  // the transformation, the gun swaps halfway, the armor set swaps at the end.
+  // Called again mid-transition, it cancels the old timers and starts over.
+  suit(on) {
+    const ms = CONFIG.superMode.effects.suitMs;
+    this.suitTimers.forEach((t) => t.remove());
+    this.suitUntil = this.scene.time.now + ms;
+    this.anims.timeScale = 1;
+    this.play(on ? 'player-suitup' : 'player-suitdown');
+    this.emit('suit', on);
+    this.suitTimers = [
+      this.scene.time.delayedCall(ms / 2, () => {
+        this.gunSet = on ? '_super' : '';
+        this.emit('gunswap', on);
+      }),
+      this.scene.time.delayedCall(ms, () => {
+        this.armor = on ? '_super' : '';
+      }),
+    ];
   }
 
   // Kick a spent casing out of the ejection port (a little ahead of the
@@ -232,7 +274,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       }
       // Announce the shot so effects (camera kick, muzzle glow, shake, SFX)
       // can react without Player knowing about them. Sprites are EventEmitters.
-      this.emit('fire', shoulder.x, shoulder.y, this.aimAngle);
+      this.emit('fire', shoulder.x, shoulder.y, this.aimAngle, this.muzzleDist);
     }
   }
 

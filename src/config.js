@@ -34,6 +34,23 @@ export const CONFIG = {
     recoil: 35, // px/s pushed back opposite the aim per shot, on the ground (none in super)
     knockback: 320, // px/s shoved away from the bug that hit you
     pushDecay: 0.85, // per-frame falloff of recoil/knockback pushes
+
+    // Cloth cape (systems/Cape.js): a Verlet chain pinned at CAPE_PIN in
+    // sprites.js. Lengths in world px, widths in art px.
+    cape: {
+      segments: 7,
+      segmentLen: 6, // 7 x 6 px reaches about the knees
+      iterations: 4, // constraint passes per frame (stiffer with more)
+      gravity: 1100, // px/s^2
+      damping: 0.92, // per-frame velocity kept (lower = heavier, calmer cloth)
+      drag: 1.5, // air push = -player velocity x this (px/s^2), more toward the hem
+      backBias: 160, // px/s^2 pulling the cape behind the back
+      flutter: 1500, // px/s^2 of hem ripple at full run speed
+      flutterMs: 70,
+      widthTop: 6,
+      widthBottom: 11,
+      colors: { outline: '#111318', dark: '#5a1f18', mid: '#8e3b2a', light: '#b8573a' },
+    },
     // Spawn position comes from the 'P' in the level map.
   },
 
@@ -73,15 +90,16 @@ export const CONFIG = {
       // Squash & stretch — how far velocity can deform the sprite (0..1).
       maxStretch: 0.08, // max ~8% shorter / wider: a hint of speed, not a squashed trooper
 
-      // Tint pulse — player color breathes between these two cyans.
-      tintFrom: 0x22d3ee, // base cyan (matches the player texture)
-      tintTo: 0x67e8f9, // brighter cyan at the pulse peak
-
       // Camera shake fired on each shot while super is active.
       shakeMs: 60,
       shakeIntensity: 0.004,
 
       accent: 0x38bdf8, // aura + trail tint color
+
+      // Suit-up / suit-down: the armor animation when a drop starts / ends.
+      // Gameplay buffs switch instantly; only the look transitions.
+      suitMs: 500,
+      suitShake: [180, 0.008], // [ms, intensity]
     },
   },
 
@@ -341,6 +359,8 @@ export const CONFIG = {
     waveStart: { volume: 0.6, gapMs: 0, detune: 0 },
     waveClear: { volume: 0.7, gapMs: 0, detune: 0 },
     drop: { volume: 0.7, gapMs: 0, detune: 0 },
+    suitUp: { volume: 0.8, gapMs: 0, detune: 0 },
+    suitDown: { volume: 0.7, gapMs: 0, detune: 0 },
   },
 
   // --- Virtual joysticks -----------------------------------------------------

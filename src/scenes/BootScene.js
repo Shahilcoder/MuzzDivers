@@ -17,7 +17,7 @@ import { createTileset, createBackdrop, paint } from '../assets/terrainArt.js';
 
 // One-shot effect sheets made with pixelfx (sources in scripts/fx). Each is an
 // atlas whose frames are named '<name> 0', '<name> 1', ...
-const FX = ['bug_death', 'explosion', 'pickup_sparkle'];
+const FX = ['bug_death', 'explosion', 'pickup_sparkle', 'suit_burst'];
 const FX_URLS = import.meta.glob('../assets/fx/*.{png,json}', { eager: true, query: '?url', import: 'default' });
 // Sound effects (Kenney, CC0), one mp3 per CONFIG.sfx key.
 const SFX_URLS = import.meta.glob('../assets/audio/sfx/*.mp3', { eager: true, query: '?url', import: 'default' });
@@ -74,9 +74,11 @@ export default class BootScene extends Phaser.Scene {
       }, true);
 
     // Trooper body frames + gun frames: keys come straight from sprites.js.
-    for (const [key, art] of Object.entries({ ...SPR.PLAYER_FRAMES, ...SPR.GUN_FRAMES })) {
-      gen(key, art);
-    }
+    // Both suits (keys of the super set end in '_super') and both guns.
+    const trooper = { ...SPR.PLAYER_FRAMES, ...SPR.PLAYER_FRAMES_SUPER, ...SPR.GUN_FRAMES, ...SPR.GUN_FRAMES_SUPER };
+    for (const [key, art] of Object.entries(trooper)) gen(key, art);
+    SPR.SUIT_UP.forEach((f, i) => gen(`suit${i}`, f));
+    gen('plate_bit', SPR.PLATE_BIT);
     gen('casing', SPR.CASING);
     SPR.BUG_WALK.forEach((f, i) => gen(i === 0 ? 'enemy' : `enemy_walk${i}`, f));
     gen('bullet', SPR.BULLET);
@@ -100,18 +102,26 @@ export default class BootScene extends Phaser.Scene {
       gen(key.toLowerCase(), SPR[key]);
     }
 
-    const keys = (prefix) =>
+    // Run + idle for each suit ('' and '_super' share frame names + suffix).
+    const runFrames = (suffix) =>
       Object.keys(SPR.PLAYER_FRAMES)
-        .filter((k) => k.startsWith(prefix))
-        .map((key) => ({ key }));
-    this.anims.create({ key: 'player-run', frames: keys('player_run'), frameRate: 14, repeat: -1 });
-    // Slow breathing: base pose, chest settles, back.
-    this.anims.create({
-      key: 'player-idle',
-      frames: [{ key: 'player' }, { key: 'player_idle1' }],
-      frameRate: 1.6,
-      repeat: -1,
-    });
+        .filter((k) => k.startsWith('player_run'))
+        .map((k) => ({ key: k + suffix }));
+    for (const suffix of ['', '_super']) {
+      this.anims.create({ key: `player-run${suffix}`, frames: runFrames(suffix), frameRate: 14, repeat: -1 });
+      // Slow breathing: base pose, chest settles, back.
+      this.anims.create({
+        key: `player-idle${suffix}`,
+        frames: [{ key: `player${suffix}` }, { key: `player_idle1${suffix}` }],
+        frameRate: 1.6,
+        repeat: -1,
+      });
+    }
+    // Suit-up plays SUIT_UP forward over superMode.effects.suitMs; suit-down reverses it.
+    const suit = SPR.SUIT_UP.map((_, i) => ({ key: `suit${i}` }));
+    const suitFps = suit.length / (CONFIG.superMode.effects.suitMs / 1000);
+    this.anims.create({ key: 'player-suitup', frames: suit, frameRate: suitFps });
+    this.anims.create({ key: 'player-suitdown', frames: [...suit].reverse(), frameRate: suitFps });
     this.anims.create({
       key: 'walker-walk',
       frames: SPR.BUG_WALK.map((_, i) => ({ key: i === 0 ? 'enemy' : `enemy_walk${i}` })),
