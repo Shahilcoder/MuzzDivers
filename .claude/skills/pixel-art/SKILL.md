@@ -6,8 +6,8 @@ description: House rules for MuzzDivers pixel art. Use whenever adding or editin
 # MuzzDivers pixel art
 
 Sprites live in `src/assets/sprites.js` as arrays of strings: one char = one art pixel, `.` = clear,
-every other char looked up in `PALETTE`. `BootScene.createPixelSprites` bakes them at `PIXEL` (3) or
-`TROOPER_PIXEL` (2) screen px per art pixel. Sources: `docs/Game design and pixel art tools.md`.
+every other char looked up in `PALETTE`. `BootScene.createPixelSprites` bakes them at `PIXEL` (2)
+screen px per art pixel. Sources: `docs/Game design and pixel art tools.md`.
 
 ## Loop: draw, check, look, refine
 
@@ -55,9 +55,12 @@ every other char looked up in `PALETTE`. `BootScene.createPixelSprites` bakes th
 
 ## Rendering (Phaser 4)
 
-- One art-pixel scale for the whole game is the norm. Right now the trooper is at 2 and everything else at 3; that
-  is a known inconsistency, so don't spread it to new sprites without deciding.
+- One art-pixel scale for the whole game: every sprite bakes at `PIXEL` (2). Painted terrain is
+  drawn on the same grid (`paint(..., grid)` in `terrainArt.js`). Don't introduce a second scale.
+- `pixelArt: true` is set in `main.js` (nearest filtering, rounded positions). Soft glows
+  (`superGlow`, `sun`) opt back into LINEAR filtering explicitly.
 - Keep positions and camera scroll at whole pixels. Odd-sized sprites with origin 0.5 land on
   half pixels.
-- Free rotation (the gun) and fractional `setScale` (super-mode squash) soften pixels.
-- The game config does not set `pixelArt`. See the `game-setup-and-config` skill before changing it.
+- Free rotation (the gun) and fractional `setScale` (super-mode squash) give jaggies; accepted.
+- Effects made with the pixelfx skill live in `src/assets/fx` (sources in `scripts/fx`) and play at
+  `setScale(PIXEL)`.

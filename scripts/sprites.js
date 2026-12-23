@@ -17,8 +17,6 @@ import { deflateSync, crc32 } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const CLEAR = new Set(['.', ' ']);
-// Mirrors BootScene.createPixelSprites: these exports bake at TROOPER_PIXEL.
-const TROOPER = new Set(['PLAYER_FRAMES', 'GUN_FRAMES', 'CASING']);
 const isArt = (v) => Array.isArray(v) && v.length > 0 && v.every((r) => typeof r === 'string');
 
 // Every export that is art: a single sprite, an array of frames, or a map of frames.
@@ -33,7 +31,7 @@ export function collect(mod) {
       const e = Object.entries(v);
       if (e.length && e.every(([, f]) => isArt(f))) frames = e;
     }
-    if (frames) rows.push({ name, frames, px: TROOPER.has(name) ? mod.TROOPER_PIXEL : mod.PIXEL });
+    if (frames) rows.push({ name, frames, px: mod.PIXEL });
   }
   return rows;
 }

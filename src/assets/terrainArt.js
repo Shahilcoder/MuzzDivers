@@ -11,6 +11,7 @@
 import Phaser from 'phaser';
 import { CONFIG } from '../config.js';
 import { TILE, TILE_COUNT, SLOPES } from '../systems/Level.js';
+import { PIXEL } from './sprites.js';
 
 const CRUST = '#e0b27a';
 const CRUST_DARK = '#c08850';
@@ -27,9 +28,28 @@ const STRATA = [
 ];
 
 // Make a canvas texture, hand its 2D context to `draw`, then upload it.
-export function paint(scene, key, w, h, draw, nearest = false) {
+// grid > 1 puts the result on the game's pixel grid: `draw` still works in
+// full-size coordinates, but onto a canvas `grid` times smaller whose
+// half-transparent edge pixels are snapped to clear/solid, then scaled up
+// nearest-neighbour. So painted terrain matches the PIXEL-sized sprites.
+export function paint(scene, key, w, h, draw, nearest = false, grid = 1) {
   const tex = scene.textures.createCanvas(key, w, h);
-  draw(tex.getContext());
+  if (grid > 1) {
+    const small = document.createElement('canvas');
+    small.width = w / grid;
+    small.height = h / grid;
+    const sctx = small.getContext('2d');
+    sctx.scale(1 / grid, 1 / grid);
+    draw(sctx);
+    const img = sctx.getImageData(0, 0, small.width, small.height);
+    for (let i = 3; i < img.data.length; i += 4) img.data[i] = img.data[i] < 128 ? 0 : 255;
+    sctx.putImageData(img, 0, 0);
+    const ctx = tex.getContext();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(small, 0, 0, w, h);
+  } else {
+    draw(tex.getContext());
+  }
   tex.refresh();
   // Nearest-neighbour where frames sit side by side: linear filtering bleeds
   // neighbouring frames' edges in.
@@ -54,9 +74,7 @@ export function createTileset(scene) {
       // anything sharp lines up into an obvious repeating pattern.
       for (let i = 0; i < 3; i++) {
         ctx.fillStyle = rnd.pick(['rgba(196,138,85,0.6)', 'rgba(110,63,36,0.45)']);
-        ctx.beginPath();
-        ctx.ellipse(ox + rnd.between(4, ts - 4), rnd.between(4, ts - 4), rnd.between(2, 3), rnd.between(1, 2), 0, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(ox + rnd.between(4, ts - 8), rnd.between(4, ts - 6), 4, 2);
       }
     };
     // Sand crust along the walkable line (x0,y0)-(x1,y1), sitting just inside
@@ -149,7 +167,7 @@ export function createTileset(scene) {
     for (let x = 0; x < ts; x += 2) {
       ctx.fillRect(TILE.ACID_TOP * ts + x, 10 + Math.round(Math.sin((x / ts) * Math.PI * 4) * 2), 2, 3);
     }
-  }, true);
+  }, true, PIXEL);
 }
 
 // Backdrop: dusty sky gradient, a hazy sun, two tileable mesa ranges.
@@ -173,6 +191,7 @@ export function createBackdrop(scene) {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 360, 360);
   });
+  scene.textures.get('sun').setFilter(Phaser.Textures.FilterMode.LINEAR); // a soft glow, not pixel art
 
   // Flat-topped mesas and buttes with faint strata. The outline starts and
   // ends at the base height and is solid below, so the strip tiles with no seam.
@@ -214,7 +233,7 @@ export function createBackdrop(scene) {
       ctx.beginPath();
       pts.forEach(([x, y]) => ctx.lineTo(x, y));
       ctx.stroke();
-    });
+    }, false, PIXEL);
   };
   mesas('mountainsFar', 'far', 60, 170, 260, '#c07a4c', '#d8956a', 'rgba(255,220,170,0.12)');
   mesas('mountainsNear', 'near', 150, 240, 320, '#8e4f30', '#a8643c', 'rgba(255,200,150,0.10)');
