@@ -61,8 +61,11 @@ export default class GameScene extends Phaser.Scene {
     });
     this.player.on('suit', (on) => this.juice.suit(this.player, on));
     this.player.on('gunswap', () => this.juice.gunSwap(this.player.gun.x, this.player.gun.y));
-    // Cloth cape behind the body, simulated each frame after the player moves.
+    // Cloth cape behind the body. Simulated on 'postupdate', AFTER Arcade has
+    // moved the sprite this frame; in update() it would trail one step behind
+    // the body and show a gap at speed.
     this.cape = new Cape(this, this.player);
+    this.events.on('postupdate', this.cape.update, this.cape);
 
     // --- Touch controls --------------------------------------------------
     // CRITICAL multi-touch step: by default Phaser tracks one pointer. Adding a
@@ -206,6 +209,8 @@ export default class GameScene extends Phaser.Scene {
         this.events.off(e);
       }
       this.scale.off('resize', this.layoutUI, this);
+      // Only the cape's own listener: Arcade physics also listens to postupdate.
+      this.events.off('postupdate', this.cape.update, this.cape);
     });
 
     // --- Wave + bug events -> score, pickups, sounds ----------------------
@@ -418,7 +423,6 @@ export default class GameScene extends Phaser.Scene {
     this.player.update(time, leftStick, rightStick);
     this.superFx.update(time);
     this.juice.update(this.player, rightStick.isActive);
-    this.cape.update(time, delta);
 
     // 3. Waves spawn bugs; bugs steer (and spit).
     this.waves.update(time, this.superMode);
